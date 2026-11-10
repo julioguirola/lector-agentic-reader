@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 import { oauth2Client } from "@/lib/auth/google";
 import { google } from "googleapis";
 import { UserRepository } from "@/db/users";
+import { createSession } from "@/lib/auth/session";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -55,6 +56,8 @@ export async function GET(request: Request) {
       undefined,
     userAgent: request.headers.get("user-agent") ?? undefined,
   });
+
+  await createSession(userId);
 
   return NextResponse.redirect(`${origin}/?user=${encodeURIComponent(email)}`);
 }
