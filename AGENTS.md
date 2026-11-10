@@ -7,3 +7,14 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Stack del proyecto
+
+- **ORM:** Drizzle ORM con PostgreSQL (`drizzle-orm/node-postgres`), instancia expuesta desde `src/db/db.ts` mediante `drizzle(process.env.DATABASE_URL!)`.
+- **Logger:** Pino (`src/lib/logger.ts`), expuesto como `logger`. Usar `logger.info(...)` en lugar de `console.log`.
+- **UI:** Componentes shadcn/ui en `src/components/ui/`, configurados en `components.json` (estilo `base-lyra`, RSC, Tailwind CSS variables, iconos Remix Icon).
+
+## Convenciones de UI
+
+- Al trabajar en la UI, no crear nuevos componentes que ya existan en shadcn/ui.
+- Si un componente de shadcn/ui no está agregado al proyecto, instalarlo con `pnpm dlx shadcn@latest add <componente>` antes de usarlo.
