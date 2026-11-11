@@ -7,7 +7,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { RiHomeLine, RiLogoutBoxLine } from "@remixicon/react";
+import { RiFileLine, RiHomeLine, RiLogoutBoxLine } from "@remixicon/react";
 
 interface SidebarItem {
   href: string;
@@ -17,6 +17,7 @@ interface SidebarItem {
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/dashboard", label: "Home", icon: RiHomeLine },
+  { href: "/dashboard/documentos", label: "Documentos", icon: RiFileLine },
 ];
 
 export default function Sidebar() {
