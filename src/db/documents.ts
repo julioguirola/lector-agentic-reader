@@ -21,7 +21,6 @@ export class DocumentRepository {
     if (!data.length) {
       return [];
     }
-
     return await db.insert(chunks).values(data).returning();
   }
 }

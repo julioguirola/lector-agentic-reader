@@ -6,7 +6,8 @@ import { getSession } from "@/lib/auth/session";
 import { processAndStoreDocument } from "@/lib/document-processing";
 import { logger } from "@/lib/logger";
 import { revalidatePath } from "next/cache";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, DrizzleQueryError, eq } from "drizzle-orm";
+import { DatabaseError } from "pg";
 
 export async function uploadDocument(_prevState: unknown, formData: FormData) {
   const session = await getSession();
@@ -30,13 +31,20 @@ export async function uploadDocument(_prevState: unknown, formData: FormData) {
       message: `Document "${result.nombre}" processed (${result.chunks} fragments)`,
     };
   } catch (error) {
-    logger.error({ err: error }, "error subiendo documento");
-    return {
-      error:
-        error instanceof Error
-          ? error.message
-          : "Unexpected error while processing the document",
-    };
+    if (
+      error instanceof DrizzleQueryError &&
+      error.cause instanceof DatabaseError
+    ) {
+      logger.error(JSON.stringify(error, null, 2));
+      if (error.cause?.constraint === "documents_nombre_unique") {
+        return {
+          error: "File already uploaded",
+        };
+      }
+      return {
+        error: "Internal Server Error",
+      };
+    }
   }
 }
 
