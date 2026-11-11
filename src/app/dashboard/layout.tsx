@@ -12,8 +12,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     <div className="flex h-full w-full bg-background">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 md:pl-64">
-        <header className="flex h-12 items-center justify-between border-b border-background bg-background px-6 shrink-0 z-10">
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="flex h-12 items-center justify-between border-b border-background bg-background px-4 sm:px-6 shrink-0 z-10">
           <DashboardBreadcrumb />
           <Suspense>
             <SessionStatus />

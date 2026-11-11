@@ -37,10 +37,10 @@ export default function Sidebar() {
     <>
       <aside
         className={cn(
-          "fixed left-0 top-0 z-20 h-full border-r border-sidebar-border bg-sidebar transition-all duration-300",
-          collapsed ? "w-16" : "w-64",
-          isMobile && mobileOpen ? "translate-x-0" : "translate-x-full",
-          isMobile ? "translate-x-full" : "translate-x-0"
+          "shrink-0 h-full border-r border-sidebar-border bg-sidebar transition-all duration-300",
+          isMobile && !mobileOpen ? "w-0" : collapsed ? "w-16" : "w-64",
+          isMobile ? "fixed left-0 top-0 z-20" : "relative",
+          isMobile ? (mobileOpen ? "translate-x-0" : "translate-x-full") : "translate-x-0"
         )}
       >
         <div className="flex h-full flex-col">
