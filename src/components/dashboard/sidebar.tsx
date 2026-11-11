@@ -1,38 +1,35 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { useIsMobile } from "@/hooks/use-mobile"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
-import { cn } from "@/lib/utils"
-import { RiDashboardLine, RiUserLine, RiFileLine, RiSettingsLine, RiLogoutBoxLine } from "@remixicon/react"
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+import { RiHomeLine, RiLogoutBoxLine } from "@remixicon/react";
 
 interface SidebarItem {
-  href: string
-  label: string
-  icon: React.ElementType
+  href: string;
+  label: string;
+  icon: React.ElementType;
 }
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: RiDashboardLine },
-  { href: "/dashboard/usuarios", label: "Usuarios", icon: RiUserLine },
-  { href: "/dashboard/sesiones", label: "Sesiones", icon: RiFileLine },
-  { href: "/dashboard/ajustes", label: "Ajustes", icon: RiSettingsLine },
-]
+  { href: "/dashboard", label: "Home", icon: RiHomeLine },
+];
 
 export default function Sidebar() {
-  const [collapsed, setCollapsed] = React.useState(false)
-  const isMobile = useIsMobile()
-  const [mobileOpen, setMobileOpen] = React.useState(false)
-  const pathname = usePathname()
-  const isCollapsed = isMobile ? !mobileOpen : collapsed
+  const [collapsed, setCollapsed] = React.useState(false);
+  const isMobile = useIsMobile();
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const pathname = usePathname();
+  const isCollapsed = isMobile ? !mobileOpen : collapsed;
 
   const isActive = (href: string) => {
-    if (href === "/dashboard") return pathname === href
-    return pathname.startsWith(href)
-  }
+    if (href === "/dashboard") return pathname === href;
+    return pathname.startsWith(href);
+  };
 
   return (
     <>
@@ -52,11 +49,15 @@ export default function Sidebar() {
           <div className="flex h-12 items-center justify-between border-b border-sidebar-border px-4">
             {!isCollapsed ? (
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-sidebar-foreground tracking-tight">Lector</span>
+                <span className="text-sm font-semibold text-sidebar-foreground tracking-tight">
+                  Lector
+                </span>
               </div>
             ) : (
               <div className="flex items-center justify-center">
-                <span className="text-xs font-bold text-sidebar-foreground">L</span>
+                <span className="text-xs font-bold text-sidebar-foreground">
+                  L
+                </span>
               </div>
             )}
             <Button
@@ -64,24 +65,30 @@ export default function Sidebar() {
               size="icon"
               onClick={() => {
                 if (isMobile) {
-                  setMobileOpen((prev) => !prev)
+                  setMobileOpen((prev) => !prev);
                 } else {
-                  setCollapsed((prev) => !prev)
+                  setCollapsed((prev) => !prev);
                 }
               }}
-              aria-label={isCollapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
+              aria-label={
+                isCollapsed
+                  ? "Expandir barra lateral"
+                  : "Colapsar barra lateral"
+              }
             >
               <span className="sr-only">
-                {isCollapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
+                {isCollapsed
+                  ? "Expandir barra lateral"
+                  : "Colapsar barra lateral"}
               </span>
-              <RiDashboardLine size={18} />
+              <RiHomeLine size={18} />
             </Button>
           </div>
 
           <nav className="flex-1 space-y-1 p-2" aria-label="Menú principal">
             {SIDEBAR_ITEMS.map((item) => {
-              const active = isActive(item.href)
-              const Icon = item.icon
+              const active = isActive(item.href);
+              const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
@@ -90,13 +97,18 @@ export default function Sidebar() {
                     "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                     active
                       ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                   )}
                 >
-                  <Icon size={18} className={cn("shrink-0", isCollapsed && "mx-auto")} />
-                  {!isCollapsed && <span className="font-medium">{item.label}</span>}
+                  <Icon
+                    size={18}
+                    className={cn("shrink-0", isCollapsed && "mx-auto")}
+                  />
+                  {!isCollapsed && (
+                    <span className="font-medium">{item.label}</span>
+                  )}
                 </Link>
-              )
+              );
             })}
           </nav>
 
@@ -108,7 +120,9 @@ export default function Sidebar() {
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
             >
               <RiLogoutBoxLine size={18} className="shrink-0" />
-              {!isCollapsed && <span className="font-medium">Cerrar sesión</span>}
+              {!isCollapsed && (
+                <span className="font-medium">Cerrar sesión</span>
+              )}
             </Link>
           </div>
         </div>
@@ -122,5 +136,5 @@ export default function Sidebar() {
         />
       )}
     </>
-  )
+  );
 }
