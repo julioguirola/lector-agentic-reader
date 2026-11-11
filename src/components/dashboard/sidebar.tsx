@@ -27,6 +27,7 @@ export default function Sidebar() {
   const isMobile = useIsMobile()
   const [mobileOpen, setMobileOpen] = React.useState(false)
   const pathname = usePathname()
+  const isCollapsed = isMobile ? !mobileOpen : collapsed
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === href
@@ -38,14 +39,18 @@ export default function Sidebar() {
       <aside
         className={cn(
           "shrink-0 h-full border-r border-sidebar-border bg-sidebar transition-all duration-300",
-          isMobile && !mobileOpen ? "w-0" : collapsed ? "w-16" : "w-64",
-          isMobile ? "fixed left-0 top-0 z-20" : "relative",
-          isMobile ? (mobileOpen ? "translate-x-0" : "translate-x-full") : "translate-x-0"
+          isMobile
+            ? mobileOpen
+              ? "fixed left-0 top-0 z-20 w-64 translate-x-0"
+              : "relative w-16 translate-x-0"
+            : collapsed
+              ? "w-16"
+              : "w-64",
         )}
       >
         <div className="flex h-full flex-col">
           <div className="flex h-12 items-center justify-between border-b border-sidebar-border px-4">
-            {!collapsed ? (
+            {!isCollapsed ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-sidebar-foreground tracking-tight">Lector</span>
               </div>
@@ -57,11 +62,17 @@ export default function Sidebar() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setCollapsed((prev) => !prev)}
-              aria-label={collapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
+              onClick={() => {
+                if (isMobile) {
+                  setMobileOpen((prev) => !prev)
+                } else {
+                  setCollapsed((prev) => !prev)
+                }
+              }}
+              aria-label={isCollapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
             >
               <span className="sr-only">
-                {collapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
+                {isCollapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
               </span>
               <RiDashboardLine size={18} />
             </Button>
@@ -82,8 +93,8 @@ export default function Sidebar() {
                       : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                   )}
                 >
-                  <Icon size={18} className={cn("shrink-0", collapsed && "mx-auto")} />
-                  {!collapsed && <span className="font-medium">{item.label}</span>}
+                  <Icon size={18} className={cn("shrink-0", isCollapsed && "mx-auto")} />
+                  {!isCollapsed && <span className="font-medium">{item.label}</span>}
                 </Link>
               )
             })}
@@ -97,7 +108,7 @@ export default function Sidebar() {
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
             >
               <RiLogoutBoxLine size={18} className="shrink-0" />
-              {!collapsed && <span className="font-medium">Cerrar sesión</span>}
+              {!isCollapsed && <span className="font-medium">Cerrar sesión</span>}
             </Link>
           </div>
         </div>
@@ -113,4 +124,3 @@ export default function Sidebar() {
     </>
   )
 }
-
