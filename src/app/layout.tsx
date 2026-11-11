@@ -7,6 +7,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { Suspense } from "react";
 
 const merriweatherHeading = Merriweather({
   subsets: ["latin"],
@@ -48,7 +49,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         merriweatherHeading.variable,
       )}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <Suspense>{children}</Suspense>
+      </body>
     </html>
   );
 }
