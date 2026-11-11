@@ -1,12 +1,11 @@
 "use server";
 
-import { db } from "@/db/db";
-import { documents } from "@/db/schema";
+import { DocumentRepository } from "@/db/documents";
 import { getSession } from "@/lib/auth/session";
 import { processAndStoreDocument } from "@/lib/document-processing";
 import { logger } from "@/lib/logger";
 import { revalidatePath } from "next/cache";
-import { and, desc, DrizzleQueryError, eq } from "drizzle-orm";
+import { DrizzleQueryError } from "drizzle-orm";
 import { DatabaseError } from "pg";
 
 export async function uploadDocument(_prevState: unknown, formData: FormData) {
@@ -48,14 +47,6 @@ export async function uploadDocument(_prevState: unknown, formData: FormData) {
   }
 }
 
-export async function listUploadedDocuments(userId: string) {
-  return db
-    .select()
-    .from(documents)
-    .where(eq(documents.userId, userId))
-    .orderBy(desc(documents.id));
-}
-
 export async function deleteUploadedDocument(
   documentId: string,
   userId: string,
@@ -64,8 +55,6 @@ export async function deleteUploadedDocument(
   if (!session) {
     throw new Error("Invalid session");
   }
-  await db
-    .delete(documents)
-    .where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
+  await DocumentRepository.deleteByIdAndUser(documentId, userId);
   revalidatePath("/dashboard/documentos");
 }

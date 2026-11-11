@@ -1,3 +1,5 @@
+import { and, desc, eq } from "drizzle-orm";
+
 import { db } from "@/db/db";
 import { documents, chunks } from "@/db/schema";
 
@@ -22,5 +24,24 @@ export class DocumentRepository {
       return [];
     }
     return await db.insert(chunks).values(data).returning();
+  }
+
+  static async listByUser(userId: string) {
+    return db
+      .select()
+      .from(documents)
+      .where(eq(documents.userId, userId))
+      .orderBy(desc(documents.id));
+  }
+
+  static async deleteByIdAndUser(documentId: string, userId: string) {
+    await db
+      .delete(documents)
+      .where(
+        and(
+          eq(documents.id, documentId),
+          eq(documents.userId, userId),
+        ),
+      );
   }
 }

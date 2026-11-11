@@ -1,5 +1,5 @@
 import DocumentUploadForm from "@/components/dashboard/document-upload-form";
-import { listUploadedDocuments } from "@/app/dashboard/documentos/actions";
+import { DocumentRepository } from "@/db/documents";
 import { getSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import {
@@ -24,7 +24,7 @@ export default async function DocumentosPage() {
     redirect("/auth/login");
   }
 
-  const documents = await listUploadedDocuments(session.userId);
+  const documents = await DocumentRepository.listByUser(session.userId);
 
   return (
     <div className="space-y-6">
