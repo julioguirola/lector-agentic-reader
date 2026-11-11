@@ -1,0 +1,28 @@
+import Sidebar from "@/components/dashboard/sidebar"
+import DashboardBreadcrumb from "@/components/dashboard/breadcrumb"
+import SessionStatus from "@/components/dashboard/session-status"
+
+type DashboardLayoutProps = {
+  children: React.ReactNode
+}
+
+export default function DashboardLayout({ children }: DashboardLayoutProps) {
+  return (
+    <div className="flex h-full w-full bg-background">
+      <Sidebar />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="flex h-12 items-center justify-between border-b border-background bg-background px-6 shrink-0 z-10">
+          <DashboardBreadcrumb />
+          <SessionStatus />
+        </header>
+
+        <main className="flex-1 overflow-y-auto bg-background">
+          <div className="mx-auto max-w-7xl px-6 py-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col gap-4">{children}</div>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}

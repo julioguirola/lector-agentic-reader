@@ -3,15 +3,17 @@ import { users, sessions } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export class UserRepository {
-  async findByEmail(email: string) {
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, email));
+  static async findByEmail(email: string) {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
     return user ?? null;
   }
 
-  async createUser(data: {
+  static async findById(id: string) {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user ?? null;
+  }
+
+  static async createUser(data: {
     googleId: string;
     email: string;
     verifiedEmail: boolean;
@@ -24,7 +26,7 @@ export class UserRepository {
     return user;
   }
 
-  async createSession(data: {
+  static async createSession(data: {
     userId: string;
     ipAddress?: string | null;
     userAgent?: string | null;

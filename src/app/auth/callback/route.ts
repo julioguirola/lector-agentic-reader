@@ -29,15 +29,13 @@ export async function GET(request: Request) {
 
   logger.info(`Datos de usuario de Google: ${JSON.stringify(data, null, 2)}`);
 
-  const userRepo = new UserRepository();
-
-  const existingUser = await userRepo.findByEmail(email);
+  const existingUser = await UserRepository.findByEmail(email);
   let userId: string;
 
   if (existingUser) {
     userId = existingUser.id;
   } else {
-    const newUser = await userRepo.createUser({
+    const newUser = await UserRepository.createUser({
       googleId,
       email,
       verifiedEmail: data.verified_email ?? false,
@@ -49,7 +47,7 @@ export async function GET(request: Request) {
     userId = newUser.id;
   }
 
-  await userRepo.createSession({
+  await UserRepository.createSession({
     userId,
     ipAddress:
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
