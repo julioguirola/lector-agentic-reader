@@ -35,18 +35,20 @@ export default function DashboardBreadcrumb() {
     <Breadcrumb>
       <BreadcrumbList>
         {items.map((item) => (
-          <BreadcrumbItem key={item.href}>
-            {item.isLast ? (
-              <BreadcrumbPage>{item.label}</BreadcrumbPage>
-            ) : (
-              <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>
-            )}
+          <React.Fragment key={item.href}>
+            <BreadcrumbItem>
+              {item.isLast ? (
+                <BreadcrumbPage>{item.label}</BreadcrumbPage>
+              ) : (
+                <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>
+              )}
+            </BreadcrumbItem>
             {!item.isLast && (
               <BreadcrumbSeparator>
                 <RiArrowRightSLine />
               </BreadcrumbSeparator>
             )}
-          </BreadcrumbItem>
+          </React.Fragment>
         ))}
       </BreadcrumbList>
     </Breadcrumb>

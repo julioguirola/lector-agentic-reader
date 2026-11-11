@@ -22,7 +22,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
         <main className="flex-1 overflow-y-auto bg-background">
           <div className="mx-auto max-w-7xl px-6 py-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col gap-4">{children}</div>
+            <div className="flex flex-col gap-4">
+              <Suspense>{children}</Suspense>
+            </div>
           </div>
         </main>
       </div>

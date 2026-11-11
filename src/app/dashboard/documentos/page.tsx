@@ -1,7 +1,7 @@
-import DocumentUploadForm from "@/components/dashboard/document-upload-form"
-import { listUploadedDocuments } from "@/app/dashboard/documentos/actions"
-import { getSession } from "@/lib/auth/session"
-import { redirect } from "next/navigation"
+import DocumentUploadForm from "@/components/dashboard/document-upload-form";
+import { listUploadedDocuments } from "@/app/dashboard/documentos/actions";
+import { getSession } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 import {
   Table,
   TableBody,
@@ -9,16 +9,22 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+
+// Esta ruta lee la sesión y los documentos del usuario en cada solicitud, por
+// lo que no puede prerenderizarse de forma estática. `instant = false` la
+// renderiza como una ruta bloqueante (SSR por solicitud) en lugar de intentar
+// prerenderizarla con datos en caché.
+export const instant = false;
 
 export default async function DocumentosPage() {
-  const session = await getSession()
+  const session = await getSession();
   if (!session) {
-    redirect("/auth/login")
+    redirect("/auth/login");
   }
 
-  const documents = await listUploadedDocuments(session.userId)
+  const documents = await listUploadedDocuments(session.userId);
 
   return (
     <div className="space-y-6">
@@ -46,7 +52,10 @@ export default async function DocumentosPage() {
           <TableBody>
             {documents.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="text-muted-foreground text-center py-6">
+                <TableCell
+                  colSpan={4}
+                  className="text-muted-foreground text-center py-6"
+                >
                   No hay documentos subidos aún.
                 </TableCell>
               </TableRow>
@@ -70,5 +79,5 @@ export default async function DocumentosPage() {
         </Table>
       </div>
     </div>
-  )
+  );
 }
