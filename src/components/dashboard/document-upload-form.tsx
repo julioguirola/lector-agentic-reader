@@ -79,7 +79,7 @@ export default function DocumentUploadForm() {
               id="documento"
               accept={uploadAcceptAttribute()}
               onChange={handleFileChange}
-              className="flex-1 min-w-0 text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/80"
+              className="flex-1 min-w-0 text-sm text-muted-foreground file:py-2 file:px-4 file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/80"
             />
             {selectedFile && (
               <Button type="submit" disabled={pending}>

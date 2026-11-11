@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2a1ccf21-936f-4b19-bd34-c6b2d8a47799",
+  "prevIds": [
+    "0f0c34fe-6567-4e76-90ab-2058eed4eb30"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "documents"
+      ],
+      "writes": [
+        "s|uq|public.documents.documents_nombre_unique",
+        "n|uq|public.documents.documents_nombre_unique",
+        "e|uq|public.documents.documents_nombre_unique",
+        "n|con|public.documents.documents_nombre_unique",
+        "n|rel|public.documents_nombre_unique"
+      ],
+      "reads": [
+        "n|tbl|public.documents",
+        "n|sch|public",
+        "n|col|public.documents.nombre"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "documents",
+        "name": "documents_nombre_unique",
+        "nameExplicit": false,
+        "columns": [
+          "nombre"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
