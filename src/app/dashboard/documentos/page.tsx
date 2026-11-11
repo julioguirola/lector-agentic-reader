@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 
 // This route reads the session and the user's documents on every request, so
 // it cannot be statically prerendered. `instant = false` renders it as a
@@ -40,8 +40,8 @@ export default async function DocumentosPage() {
           <TableHeader>
             <TableRow>
               <TableHead>File</TableHead>
-              <TableHead className="w-20">Type</TableHead>
-              <TableHead className="w-20">Fragments</TableHead>
+              <TableHead className="w-20 text-center">Chunks</TableHead>
+              <TableHead className="w-32 text-right">Procesado</TableHead>
               <TableHead className="w-32 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -59,11 +59,14 @@ export default async function DocumentosPage() {
               documents.map((document) => (
                 <TableRow key={document.id}>
                   <TableCell>{document.nombre}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{document.mimeType}</Badge>
+                  <TableCell className="text-center text-muted-foreground">
+                    {document.chunks}
                   </TableCell>
-                  <TableCell>
-                    <span className="text-muted-foreground">—</span>
+                  <TableCell className="text-right">
+                    <Progress value={document.processedPercentage} />
+                    <span className="text-xs text-muted-foreground">
+                      {document.processedPercentage}%
+                    </span>
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">
                     <span className="text-muted-foreground">—</span>
