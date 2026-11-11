@@ -1,20 +1,23 @@
-import Sidebar from "@/components/dashboard/sidebar"
-import DashboardBreadcrumb from "@/components/dashboard/breadcrumb"
-import SessionStatus from "@/components/dashboard/session-status"
+import Sidebar from "@/components/dashboard/sidebar";
+import DashboardBreadcrumb from "@/components/dashboard/breadcrumb";
+import SessionStatus from "@/components/dashboard/session-status";
+import { Suspense } from "react";
 
 type DashboardLayoutProps = {
-  children: React.ReactNode
-}
+  children: React.ReactNode;
+};
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <div className="flex h-full w-full bg-background">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 md:pl-64">
         <header className="flex h-12 items-center justify-between border-b border-background bg-background px-6 shrink-0 z-10">
           <DashboardBreadcrumb />
-          <SessionStatus />
+          <Suspense>
+            <SessionStatus />
+          </Suspense>
         </header>
 
         <main className="flex-1 overflow-y-auto bg-background">
@@ -24,5 +27,5 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         </main>
       </div>
     </div>
-  )
+  );
 }
