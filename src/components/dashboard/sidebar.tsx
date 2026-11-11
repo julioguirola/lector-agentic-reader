@@ -38,7 +38,7 @@ export default function Sidebar() {
     <>
       <aside
         className={cn(
-          "shrink-0 h-full border-r border-sidebar-border bg-sidebar transition-all duration-300",
+          "shrink-0 h-screen border-r border-sidebar-border bg-sidebar transition-all duration-300",
           isMobile
             ? mobileOpen
               ? "fixed left-0 top-0 z-20 w-64 translate-x-0"

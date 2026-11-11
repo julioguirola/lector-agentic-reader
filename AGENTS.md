@@ -16,5 +16,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Convenciones de UI
 
+- Toda la UI nueva o modificada debe ser responsive y funcionar correctamente en móvil, tablet y escritorio.
 - Al trabajar en la UI, no crear nuevos componentes que ya existan en shadcn/ui.
 - Si un componente de shadcn/ui no está agregado al proyecto, instalarlo con `pnpm dlx shadcn@latest add <componente>` antes de usarlo.
