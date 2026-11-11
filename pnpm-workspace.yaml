@@ -5,6 +5,8 @@ allowBuilds:
 permissions:
   drizzle-kit:
     skills: true
+  tesseract.js:
+    build: true
 skills:
   dirs:
     - .github/skills
