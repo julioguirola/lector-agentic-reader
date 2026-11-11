@@ -10,7 +10,7 @@ export default async function AuthButton() {
     return (
       <Link href="/auth/logout">
         <Button variant="outline" size="sm" className="w-full">
-          Cerrar sesión
+          Log out
         </Button>
       </Link>
     );

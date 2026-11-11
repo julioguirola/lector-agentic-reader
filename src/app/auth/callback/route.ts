@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const email = data.email ?? "";
   const googleId = data.id ?? "";
 
-  logger.info(`Datos de usuario de Google: ${JSON.stringify(data, null, 2)}`);
+  logger.info(`Google user data: ${JSON.stringify(data, null, 2)}`);
 
   const existingUser = await UserRepository.findByEmail(email);
   let userId: string;

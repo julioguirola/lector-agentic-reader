@@ -34,13 +34,13 @@ export default function DocumentUploadForm() {
     ) as HTMLInputElement | null;
     const file = input?.files?.[0];
     if (!file) {
-      setClientError("Seleccione un archivo");
+      setClientError("Select a file");
       return;
     }
     const extension = extensionOf(file.name);
     if (!extension || !ALLOWED_EXTENSIONS.has(extension)) {
       setClientError(
-        `Tipo de archivo no permitido. Extensiones válidas: ${[...ALLOWED_EXTENSIONS].join(", ")}`,
+        `File type not allowed. Valid extensions: ${[...ALLOWED_EXTENSIONS].join(", ")}`,
       );
       return;
     }
@@ -51,10 +51,10 @@ export default function DocumentUploadForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Subir documento</CardTitle>
+        <CardTitle>Upload document</CardTitle>
         <CardDescription>
-          Solo se aceptan: .doc, .docx, .odt, .xls, .xlsx, .ods, .pptx, .odp,
-          .pdf, .txt y .md.
+          Only accepted: .doc, .docx, .odt, .xls, .xlsx, .ods, .pptx, .odp,
+          .pdf, .txt and .md.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -75,14 +75,14 @@ export default function DocumentUploadForm() {
           )}
           {state?.error && (
             <Alert variant="destructive">
-              <AlertTitle>Error al procesar</AlertTitle>
+              <AlertTitle>Error processing</AlertTitle>
               <AlertDescription>{state.error}</AlertDescription>
             </Alert>
           )}
 
           {state?.success && (
             <Alert>
-              <AlertTitle>Documento guardado</AlertTitle>
+              <AlertTitle>File Saved</AlertTitle>
               <AlertDescription>{state.message}</AlertDescription>
             </Alert>
           )}
@@ -92,10 +92,10 @@ export default function DocumentUploadForm() {
               {pending ? (
                 <>
                   <Spinner className="mr-2" />
-                  Procesando...
+                  Processing...
                 </>
               ) : (
-                "Guardar documento"
+                "Upload a file"
               )}
             </Button>
           </CardFooter>

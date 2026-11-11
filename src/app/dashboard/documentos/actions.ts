@@ -14,15 +14,15 @@ export async function uploadDocument(
 ) {
   const session = await getSession()
   if (!session) {
-    return { error: "Sesión no válida, inicie sesión nuevamente" }
+    return { error: "Invalid session, please log in again" }
   }
 
   const file = formData.get("file") as File | null
   if (!file || file.size === 0) {
-    return { error: "No se seleccionó ningún archivo" }
+    return { error: "No file selected" }
   }
   if (!(file instanceof File)) {
-    return { error: "Datos de archivo inválidos" }
+    return { error: "Invalid file data" }
   }
 
   try {
@@ -30,7 +30,7 @@ export async function uploadDocument(
     revalidatePath("/dashboard/documentos")
     return {
       success: true,
-      message: `Documento "${result.nombre}" procesado (${result.chunks} fragmentos)`,
+      message: `Document "${result.nombre}" processed (${result.chunks} fragments)`,
     }
   } catch (error) {
     logger.error({ err: error }, "error subiendo documento")
@@ -38,7 +38,7 @@ export async function uploadDocument(
       error:
         error instanceof Error
           ? error.message
-          : "Error inesperado al procesar el documento",
+          : "Unexpected error while processing the document",
     }
   }
 }
@@ -54,7 +54,7 @@ export async function listUploadedDocuments(userId: string) {
 export async function deleteUploadedDocument(documentId: string, userId: string) {
   const session = await getSession()
   if (!session) {
-    throw new Error("Sesión no válida")
+    throw new Error("Invalid session")
   }
   await db
     .delete(documents)

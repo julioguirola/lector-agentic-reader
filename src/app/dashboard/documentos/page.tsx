@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 
-// Esta ruta lee la sesión y los documentos del usuario en cada solicitud, por
-// lo que no puede prerenderizarse de forma estática. `instant = false` la
-// renderiza como una ruta bloqueante (SSR por solicitud) en lugar de intentar
-// prerenderizarla con datos en caché.
+// This route reads the session and the user's documents on every request, so
+// it cannot be statically prerendered. `instant = false` renders it as a
+// blocking route (SSR per request) instead of trying to prerender it with
+// cached data.
 export const instant = false;
 
 export default async function DocumentosPage() {
@@ -29,12 +29,8 @@ export default async function DocumentosPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-foreground">Documentos</h1>
-        <p className="text-sm text-muted-foreground">
-          Sube archivos de texto. Se extraerá su contenido y se dividirá en
-          fragmentos de hasta 1000 caracteres con 200 de solapamiento. Los
-          embeddings se generarán más adelante.
-        </p>
+        <h1 className="text-xl font-semibold text-foreground">Documents</h1>
+        <p className="text-sm text-muted-foreground">Upload text files.</p>
       </div>
 
       <DocumentUploadForm />
@@ -43,10 +39,10 @@ export default async function DocumentosPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Archivo</TableHead>
-              <TableHead className="w-20">Tipo</TableHead>
-              <TableHead className="w-20">Fragmentos</TableHead>
-              <TableHead className="w-32 text-right">Acciones</TableHead>
+              <TableHead>File</TableHead>
+              <TableHead className="w-20">Type</TableHead>
+              <TableHead className="w-20">Fragments</TableHead>
+              <TableHead className="w-32 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -56,7 +52,7 @@ export default async function DocumentosPage() {
                   colSpan={4}
                   className="text-muted-foreground text-center py-6"
                 >
-                  No hay documentos subidos aún.
+                  No documents uploaded yet.
                 </TableCell>
               </TableRow>
             ) : (

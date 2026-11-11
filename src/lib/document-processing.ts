@@ -52,9 +52,7 @@ async function extractText(buffer: Buffer, extension: string): Promise<string> {
     case "txt":
       return buffer.toString("utf-8");
     default:
-      throw new Error(
-        "Formato de archivo no soportado para extracción de texto",
-      );
+      throw new Error("File format not supported for text extraction");
   }
 }
 
@@ -72,7 +70,7 @@ export async function processAndStoreDocument(
   const extension = extensionOf(file.name);
   if (!extension || !ALLOWED_EXTENSIONS.has(extension)) {
     throw new Error(
-      `Tipo de archivo no permitido. Extensiones válidas: ${[...ALLOWED_EXTENSIONS].join(", ")}`,
+      `File type not allowed. Valid extensions: ${[...ALLOWED_EXTENSIONS].join(", ")}`,
     );
   }
 
@@ -82,7 +80,7 @@ export async function processAndStoreDocument(
 
   logger.info(
     { fileName: file.name, extension, mimeType, size: buffer.length },
-    "extrayendo texto del documento",
+    "extracting text from document",
   );
 
   const text = await extractText(buffer, extension);
@@ -109,7 +107,7 @@ export async function processAndStoreDocument(
 
   logger.info(
     { documentId: document.id, chunks: parts.length },
-    "documento y chunks guardados",
+    "document and chunks saved",
   );
 
   return {

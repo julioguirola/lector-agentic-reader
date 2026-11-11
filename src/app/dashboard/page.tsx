@@ -28,38 +28,38 @@ type StatCardProps = {
 export default function DashboardPage() {
   const stats: StatCardProps[] = [
     {
-      title: "Usuarios",
+      title: "Users",
       value: <span className="text-2xl font-bold">—</span>,
-      description: "Usuarios registrados en la plataforma",
+      description: "Users registered on the platform",
       icon: RiUserLine,
-      badgeLabel: "Ver todos",
+      badgeLabel: "View all",
       badgeVariant: "default",
       href: "/dashboard/usuarios",
     },
     {
-      title: "Sesiones activas",
+      title: "Active sessions",
       value: <span className="text-2xl font-bold">—</span>,
-      description: "Sesiones de usuario iniciadas recientemente",
+      description: "User sessions started recently",
       icon: RiFileLine,
-      badgeLabel: "Gestionar",
+      badgeLabel: "Manage",
       badgeVariant: "outline",
       href: "/dashboard/sesiones",
     },
     {
-      title: "Seguridad",
+      title: "Security",
       value: <span className="text-2xl font-bold">—</span>,
-      description: "Estado de autenticación y accesos",
+      description: "Authentication and access status",
       icon: RiShieldLine,
-      badgeLabel: "Configurar",
+      badgeLabel: "Configure",
       badgeVariant: "secondary",
       href: "/dashboard/ajustes",
     },
     {
-      title: "Último acceso",
+      title: "Last access",
       value: <span className="text-2xl font-bold">—</span>,
-      description: "Fecha y hora de tu última sesión",
+      description: "Date and time of your last session",
       icon: RiCalendarLine,
-      badgeLabel: "Historial",
+      badgeLabel: "History",
       badgeVariant: "outline",
       href: "/dashboard/sesiones",
     },
@@ -69,9 +69,9 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">Panel principal</h1>
+          <h1 className="text-xl font-semibold text-foreground">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Bienvenido de vuelta. Aquí tienes un resumen de tu actividad.
+            Welcome back. Here is a summary of your activity.
           </p>
         </div>
       </div>
@@ -99,7 +99,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <stat.icon className="size-4 text-muted-foreground" />
                 <span className="text-xs font-medium text-muted-foreground">
-                  Acceder a {stat.title.toLowerCase()}
+                  Go to {stat.title.toLowerCase()}
                 </span>
               </div>
             </CardFooter>

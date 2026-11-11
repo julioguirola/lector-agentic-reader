@@ -19,3 +19,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Toda la UI nueva o modificada debe ser responsive y funcionar correctamente en móvil, tablet y escritorio.
 - Al trabajar en la UI, no crear nuevos componentes que ya existan en shadcn/ui.
 - Si un componente de shadcn/ui no está agregado al proyecto, instalarlo con `pnpm dlx shadcn@latest add <componente>` antes de usarlo.
+- **Todos los textos visibles de la web deben estar en inglés.** No usar español en strings de interfaz, mensajes de error visibles al usuario, etiquetas, placeholders, ni textos de página. Los mensajes de log del servidor son opcionales pero se recomienda mantenerlos en inglés.
+- El componente que muestra la foto del usuario (`UserAvatar`) debe cachearse con `React.memo` para evitar re-renders innecesarios.

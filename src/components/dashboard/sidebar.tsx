@@ -17,7 +17,7 @@ interface SidebarItem {
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/dashboard", label: "Home", icon: RiHomeLine },
-  { href: "/dashboard/documentos", label: "Documentos", icon: RiFileLine },
+  { href: "/dashboard/documentos", label: "Documents", icon: RiFileLine },
 ];
 
 export default function Sidebar() {
@@ -73,20 +73,20 @@ export default function Sidebar() {
               }}
               aria-label={
                 isCollapsed
-                  ? "Expandir barra lateral"
-                  : "Colapsar barra lateral"
+                  ? "Expand sidebar"
+                  : "Collapse sidebar"
               }
             >
               <span className="sr-only">
                 {isCollapsed
-                  ? "Expandir barra lateral"
-                  : "Colapsar barra lateral"}
+                  ? "Expand sidebar"
+                  : "Collapse sidebar"}
               </span>
               <RiHomeLine size={18} />
             </Button>
           </div>
 
-          <nav className="flex-1 space-y-1 p-2" aria-label="Menú principal">
+          <nav className="flex-1 space-y-1 p-2" aria-label="Main menu">
             {SIDEBAR_ITEMS.map((item) => {
               const active = isActive(item.href);
               const Icon = item.icon;
@@ -122,7 +122,7 @@ export default function Sidebar() {
             >
               <RiLogoutBoxLine size={18} className="shrink-0" />
               {!isCollapsed && (
-                <span className="font-medium">Cerrar sesión</span>
+                <span className="font-medium">Log out</span>
               )}
             </Link>
           </div>

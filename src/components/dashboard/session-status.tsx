@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { UserRepository } from "@/db/users";
 import { getSession } from "@/lib/auth/session";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/dashboard/user-avatar";
 
 export default async function SessionStatus() {
   const session = await getSession();
@@ -12,7 +12,7 @@ export default async function SessionStatus() {
         href="/auth/login"
         className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border bg-background text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
       >
-        Iniciar sesión
+        Log in
       </Link>
     );
   }
@@ -28,30 +28,21 @@ export default async function SessionStatus() {
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {user?.email ?? "Usuario"}
+            {user?.email ?? "User"}
           </span>
         )}
         <Link
           href="/auth/logout"
           className="text-xs text-muted-foreground hover:text-destructive underline underline-offset-2"
         >
-          Cerrar sesión
+          Log out
         </Link>
       </div>
-      <Avatar className="size-8">
-        {user?.picture ? (
-          <AvatarImage src={user.picture} alt="Perfil" />
-        ) : (
-          <AvatarFallback>
-            {(user?.name ?? user?.email ?? "U")
-              .split(" ")
-              .map((part) => part[0])
-              .join("")
-              .toUpperCase()
-              .slice(0, 2)}
-          </AvatarFallback>
-        )}
-      </Avatar>
+      <UserAvatar
+        name={user?.name ?? null}
+        email={user?.email ?? null}
+        picture={user?.picture ?? null}
+      />
     </div>
   );
 }
