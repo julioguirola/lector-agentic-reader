@@ -1,7 +1,11 @@
 import { cn } from "cn";
 import { RiLoaderLine } from "@remixicon/react";
 
-function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
+function Spinner({
+  className,
+  children: _children,
+  ...props
+}: React.ComponentProps<"svg">) {
   return (
     <RiLoaderLine
       data-slot="spinner"
