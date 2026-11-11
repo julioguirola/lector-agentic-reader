@@ -199,9 +199,6 @@ importers:
       officeparser:
         specifier: ^8.7.1
         version: 8.7.1(supports-color@7.2.0)
-      pdfjs-dist:
-        specifier: ^6.5.438
-        version: 6.5.438
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -3035,10 +3032,6 @@ packages:
 
   pdfjs-dist@6.2.108:
     resolution: {integrity: sha512-YxFb+SQcodN2rnX9Tn3dHYlqfb7NjlzzfONPpJd+AKoKtUjEdevTfbC07d5TcczzOK6261auRkP/M8OBHs9vFQ==}
-    engines: {node: '>=22.13.0 || >=24'}
-
-  pdfjs-dist@6.5.438:
-    resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
     engines: {node: '>=22.13.0 || >=24'}
 
   pend@1.2.0:
@@ -6323,10 +6316,6 @@ snapshots:
   path-parse@1.0.7: {}
 
   pdfjs-dist@6.2.108:
-    optionalDependencies:
-      '@napi-rs/canvas': 1.1.0
-
-  pdfjs-dist@6.5.438:
     optionalDependencies:
       '@napi-rs/canvas': 1.1.0
 

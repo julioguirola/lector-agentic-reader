@@ -3,8 +3,7 @@ import { parseOffice } from "officeparser";
 import WordExtractor from "word-extractor";
 import * as XLSX from "xlsx";
 
-import { db } from "@/db/db";
-import { documents, chunks } from "@/db/schema";
+import { DocumentRepository } from "@/db/documents";
 import { ALLOWED_EXTENSIONS, MIME_TYPES, extensionOf } from "@/lib/mime-types";
 import { logger } from "@/lib/logger";
 
@@ -90,13 +89,14 @@ export async function processAndStoreDocument(
 
   const parts = await textSplitter.splitText(text);
 
-  const [document] = await db
-    .insert(documents)
-    .values({ nombre: file.name, mimeType, userId })
-    .returning();
+  const document = await DocumentRepository.createDocument({
+    nombre: file.name,
+    mimeType,
+    userId,
+  });
 
   if (parts.length) {
-    await db.insert(chunks).values(
+    await DocumentRepository.createChunks(
       parts.map((content, chunkIndex) => ({
         documentId: document.id,
         chunkIndex,
