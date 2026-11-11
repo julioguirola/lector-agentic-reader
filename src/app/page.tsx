@@ -19,7 +19,9 @@ export default async function Home() {
           </p>
         </div>
         <form action="/auth/login" method="GET">
-          <Button className="w-full">Iniciar sesión con Google</Button>
+          <Button type="submit" className="w-full">
+            Iniciar sesión con Google
+          </Button>
         </form>
       </main>
     </div>
