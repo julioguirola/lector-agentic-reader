@@ -3,6 +3,7 @@ import { RiLoaderLine } from "@remixicon/react";
 
 function Spinner({
   className,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   children: _children,
   ...props
 }: React.ComponentProps<"svg">) {
