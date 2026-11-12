@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { UserRepository } from "@/db/users";
 import { getSession } from "@/lib/auth/session";
 import { UserAvatar } from "@/components/dashboard/user-avatar";
@@ -8,12 +7,12 @@ export default async function SessionStatus() {
 
   if (!session) {
     return (
-      <Link
+      <a
         href="/auth/login"
         className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border bg-background text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
       >
         Log in
-      </Link>
+      </a>
     );
   }
 
@@ -31,12 +30,12 @@ export default async function SessionStatus() {
             {user?.email ?? "User"}
           </span>
         )}
-        <Link
+        <a
           href="/auth/logout"
           className="text-xs text-muted-foreground hover:text-destructive underline underline-offset-2"
         >
           Log out
-        </Link>
+        </a>
       </div>
       <UserAvatar
         name={user?.name ?? null}

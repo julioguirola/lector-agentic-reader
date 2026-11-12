@@ -134,13 +134,13 @@ export default function Sidebar() {
           <Separator className="my-2" />
 
           <div className="p-2">
-            <Link
+            <a
               href="/auth/logout"
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
             >
               <RiLogoutBoxLine size={18} className="shrink-0" />
               {!isCollapsed && <span className="font-medium">Log out</span>}
-            </Link>
+            </a>
           </div>
         </div>
       </aside>
