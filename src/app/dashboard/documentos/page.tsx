@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
+import ProcessDocumentButton from "@/components/dashboard/process-document-button";
 
 // This route reads the session and the user's documents on every request, so
 // it cannot be statically prerendered. `instant = false` renders it as a
@@ -68,8 +69,14 @@ export default async function DocumentosPage() {
                       {document.processedPercentage}%
                     </span>
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground">
-                    <span className="text-muted-foreground">—</span>
+                  <TableCell className="text-right">
+                    <ProcessDocumentButton
+                      documentId={document.id}
+                      disabled={
+                        document.chunks === 0 ||
+                        document.processedChunks === document.chunks
+                      }
+                    />
                   </TableCell>
                 </TableRow>
               ))

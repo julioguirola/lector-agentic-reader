@@ -58,3 +58,25 @@ export async function deleteUploadedDocument(
   await DocumentRepository.deleteByIdAndUser(documentId, userId);
   revalidatePath("/dashboard/documentos");
 }
+
+export async function processDocumentEmbeddings(documentId: string) {
+  const session = await getSession();
+  if (!session) {
+    return { error: "Invalid session, please log in again" };
+  }
+
+  try {
+    const processedChunks = await DocumentRepository.processEmbeddings(
+      documentId,
+      session.userId,
+    );
+    revalidatePath("/dashboard/documentos");
+    return { success: true, processedChunks };
+  } catch (error) {
+    logger.error(
+      { error, documentId },
+      "failed to process document embeddings",
+    );
+    return { error: "Could not process the document" };
+  }
+}

@@ -2,8 +2,13 @@ import { and, count, desc, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db/db";
 import { documents, chunks } from "@/db/schema";
+import { embed } from "@/lib/embedder";
 
 export class DocumentRepository {
+  private static readonly EMBEDDING_BATCH_SIZE = parseInt(
+    process.env.EMBEDDING_BATCH_SIZE!,
+  );
+
   static async createDocument(data: {
     nombre: string;
     mimeType: string;
@@ -24,6 +29,45 @@ export class DocumentRepository {
       return [];
     }
     return await db.insert(chunks).values(data).returning();
+  }
+
+  static async processEmbeddings(documentId: string, userId: string) {
+    const pendingChunks = await db
+      .select({
+        id: chunks.id,
+        content: chunks.content,
+      })
+      .from(chunks)
+      .innerJoin(documents, eq(chunks.documentId, documents.id))
+      .where(
+        and(
+          eq(chunks.documentId, documentId),
+          eq(documents.userId, userId),
+          sql`${chunks.embedding} IS NULL`,
+        ),
+      )
+      .orderBy(chunks.chunkIndex);
+
+    for (
+      let start = 0;
+      start < pendingChunks.length;
+      start += DocumentRepository.EMBEDDING_BATCH_SIZE
+    ) {
+      const batch = pendingChunks.slice(
+        start,
+        start + DocumentRepository.EMBEDDING_BATCH_SIZE,
+      );
+      const embeddings = await embed(batch.map((chunk) => chunk.content));
+
+      for (const [index, chunk] of batch.entries()) {
+        await db
+          .update(chunks)
+          .set({ embedding: embeddings[index] })
+          .where(eq(chunks.id, chunk.id));
+      }
+    }
+
+    return pendingChunks.length;
   }
 
   static async listByUser(userId: string) {
@@ -61,11 +105,6 @@ export class DocumentRepository {
   static async deleteByIdAndUser(documentId: string, userId: string) {
     await db
       .delete(documents)
-      .where(
-        and(
-          eq(documents.id, documentId),
-          eq(documents.userId, userId),
-        ),
-      );
+      .where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
   }
 }
