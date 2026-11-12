@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
-import { deleteSession } from "@/lib/auth/session";
+import { sessionCookieName, sessionCookieOptions } from "@/lib/auth/session";
 
-export async function GET() {
-  await deleteSession();
-  const origin = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
-  return NextResponse.redirect(`${origin}/`);
+export async function GET(request: Request) {
+  const response = NextResponse.redirect(new URL("/", request.url));
+
+  response.cookies.set(sessionCookieName, "", {
+    ...sessionCookieOptions,
+    maxAge: 0,
+  });
+
+  return response;
 }

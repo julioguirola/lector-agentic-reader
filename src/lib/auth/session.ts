@@ -1,30 +1,36 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { logger } from "@/lib/logger";
 
-const secret = new TextEncoder().encode(process.env.SECRET_KEY!);
 const cookieName = "session";
 
-export async function createSession(userId: string) {
-  const token = await new SignJWT({ userId })
+export const sessionCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 7,
+};
+
+function getSecret() {
+  const key = process.env.SECRET_KEY;
+
+  if (!key) {
+    throw new Error("SECRET_KEY environment variable is required");
+  }
+
+  return new TextEncoder().encode(key);
+}
+
+export async function createSessionToken(userId: string) {
+  return new SignJWT({ userId })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(secret);
-
-  const cookieStore = await cookies();
-  cookieStore.set(cookieName, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+    .sign(getSecret());
 }
 
-export async function deleteSession() {
-  const cookieStore = await cookies();
-  cookieStore.delete(cookieName);
-}
+export { cookieName as sessionCookieName };
 
 export async function getSession() {
   const cookieStore = await cookies();
@@ -35,9 +41,10 @@ export async function getSession() {
   }
 
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, getSecret());
     return payload as { userId: string };
-  } catch {
+  } catch (error) {
+    logger.warn({ err: error }, "Failed to verify session token");
     return null;
   }
 }
