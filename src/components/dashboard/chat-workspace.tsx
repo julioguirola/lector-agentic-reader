@@ -165,12 +165,16 @@ export default function ChatWorkspace({
       </Card>
 
       <Card className="flex h-full min-h-0 flex-col">
-        <CardHeader className="border-b border-border px-4 py-3 sm:px-6">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 sm:px-6">
           <CardTitle>
             {activeChatId
               ? chatList.find((chat) => chat.id === activeChatId)?.title
               : "New chat"}
           </CardTitle>
+          <Button variant="outline" size="sm" onClick={startNewChat}>
+            <RiAddLine />
+            New chat
+          </Button>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6">
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-2">
