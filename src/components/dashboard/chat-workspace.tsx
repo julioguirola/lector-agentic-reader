@@ -19,6 +19,7 @@ import { getChatMessages, sendChatMessage } from "@/app/dashboard/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import ResponseMarkdown from "@/components/dashboard/response-markdown";
 
 type ChatSummary = { id: string; title: string };
@@ -44,6 +45,7 @@ export default function ChatWorkspace({
   const [messages, setMessages] = useState(initialMessages);
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -52,15 +54,21 @@ export default function ChatWorkspace({
   }, [messages]);
 
   function selectChat(chatId: string) {
+    if (loadingChatId === chatId || pending) return;
     setError(null);
+    setLoadingChatId(chatId);
     startTransition(async () => {
-      const result = await getChatMessages(chatId);
-      if (result.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await getChatMessages(chatId);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        setActiveChatId(chatId);
+        setMessages(result.messages);
+      } finally {
+        setLoadingChatId(null);
       }
-      setActiveChatId(chatId);
-      setMessages(result.messages);
     });
   }
 
@@ -150,11 +158,13 @@ export default function ChatWorkspace({
           ) : (
             <div className="space-y-1">
               {chatList.map((chat) => (
-                <button
+               <button
                   key={chat.id}
                   type="button"
                   onClick={() => selectChat(chat.id)}
-                  className={`w-full truncate px-2 py-2 text-left text-xs transition-colors hover:bg-muted ${activeChatId === chat.id ? "bg-muted font-medium" : "text-muted-foreground"}`}
+                  disabled={pending}
+                  aria-busy={loadingChatId === chat.id}
+                  className={`w-full truncate px-2 py-2 text-left text-xs transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-60 ${activeChatId === chat.id ? "bg-muted font-medium" : "text-muted-foreground"}`}
                 >
                   {chat.title}
                 </button>
@@ -178,7 +188,17 @@ export default function ChatWorkspace({
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6">
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-2">
-            {messages.length === 0 ? (
+            {loadingChatId ? (
+              <div
+                className="space-y-4"
+                aria-label="Loading conversation"
+                aria-live="polite"
+              >
+                <Skeleton className="h-12 w-3/5 self-end" />
+                <Skeleton className="h-16 w-4/5" />
+                <Skeleton className="h-10 w-1/2 self-end" />
+              </div>
+            ) : messages.length === 0 ? (
               <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
                 <RiChat3Line className="mb-3 size-8 text-muted-foreground" />
                 <p className="text-sm font-medium">
