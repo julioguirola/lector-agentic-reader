@@ -1,6 +1,13 @@
 "use client";
 
-import { FormEvent, useState, useTransition } from "react";
+import {
+  FormEvent,
+  KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   RiArrowUpLine,
   RiChat3Line,
@@ -19,6 +26,7 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   createdAt: Date;
+  pending?: boolean;
 };
 
 export default function ChatWorkspace({
@@ -36,6 +44,11 @@ export default function ChatWorkspace({
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   function selectChat(chatId: string) {
     setError(null);
@@ -63,37 +76,59 @@ export default function ChatWorkspace({
     const text = question.trim();
     setQuestion("");
     setError(null);
+    const userMessage: ChatMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: text,
+      createdAt: new Date(),
+    };
+    const pendingMessage: ChatMessage = {
+      id: `assistant-pending-${Date.now()}`,
+      role: "assistant",
+      content: "",
+      createdAt: new Date(),
+      pending: true,
+    };
+    setMessages((current) => [...current, userMessage, pendingMessage]);
     startTransition(async () => {
       const result = await sendChatMessage(activeChatId, text);
       if (result.error) {
         setError(result.error);
         setQuestion(text);
+        setMessages((current) =>
+          current.filter((message) => message.id !== pendingMessage.id),
+        );
         return;
       }
       if (!result.chat || !result.message) {
         setError("The answer could not be generated.");
         setQuestion(text);
+        setMessages((current) =>
+          current.filter((message) => message.id !== pendingMessage.id),
+        );
         return;
       }
       if (!chatList.some((chat) => chat.id === result.chat.id)) {
         setChatList((current) => [result.chat!, ...current]);
       }
       setActiveChatId(result.chat.id);
-      setMessages((current) => [
-        ...current,
-        {
-          id: `user-${Date.now()}`,
-          role: "user",
-          content: text,
-          createdAt: new Date(),
-        },
-        result.message,
-      ]);
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === pendingMessage.id ? result.message! : message,
+        ),
+      );
     });
   }
 
+  function handleQuestionKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
   return (
-    <div className="grid min-h-[calc(100vh-7rem)] gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="grid h-[calc(100dvh-11rem)] min-h-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3">
           <CardTitle>Chats</CardTitle>
@@ -128,7 +163,7 @@ export default function ChatWorkspace({
         </CardContent>
       </Card>
 
-      <Card className="flex min-h-[calc(100vh-7rem)] flex-col">
+      <Card className="flex h-full min-h-0 flex-col">
         <CardHeader className="border-b border-border px-4 py-3 sm:px-6">
           <CardTitle>
             {activeChatId
@@ -136,8 +171,8 @@ export default function ChatWorkspace({
               : "New chat"}
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
-          <div className="flex-1 space-y-4">
+        <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-2">
             {messages.length === 0 ? (
               <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
                 <RiChat3Line className="mb-3 size-8 text-muted-foreground" />
@@ -158,7 +193,14 @@ export default function ChatWorkspace({
                   <div
                     className={`max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 ${message.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}
                   >
-                    {message.content}
+                    {message.pending ? (
+                      <RiLoader4Line
+                        className="size-4 animate-spin"
+                        aria-label="Generating answer"
+                      />
+                    ) : (
+                      message.content
+                    )}
                   </div>
                 </div>
               ))
@@ -172,6 +214,7 @@ export default function ChatWorkspace({
             <Textarea
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={handleQuestionKeyDown}
               placeholder="Ask a question about your documents..."
               rows={2}
               disabled={pending}
@@ -183,11 +226,7 @@ export default function ChatWorkspace({
               disabled={pending || !question.trim()}
               aria-label="Send question"
             >
-              {pending ? (
-                <RiLoader4Line className="animate-spin" />
-              ) : (
-                <RiArrowUpLine />
-              )}
+              <RiArrowUpLine />
             </Button>
           </form>
         </CardContent>
