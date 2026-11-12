@@ -7,7 +7,11 @@ import { ChatRepository } from "@/db/chats";
 import { UserRepository } from "@/db/users";
 import { getSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
-import { RiArrowRightLine, RiChat3Line, RiFileTextLine } from "@remixicon/react";
+import {
+  RiArrowRightLine,
+  RiChat3Line,
+  RiFileTextLine,
+} from "@remixicon/react";
 
 export const instant = false;
 
@@ -41,7 +45,9 @@ export default async function DashboardPage() {
 
       <section>
         <div className="mb-4">
-          <h2 className="text-sm font-semibold text-foreground">How Lector helps</h2>
+          <h2 className="text-sm font-semibold text-foreground">
+            How Lector helps
+          </h2>
           <p className="mt-1 text-xs text-muted-foreground">
             A simple way to turn your documents into useful answers.
           </p>
@@ -54,7 +60,8 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs leading-5 text-muted-foreground">
-                Upload documents from different sources and keep the information you need in one place.
+                Upload documents from different sources and keep the information
+                you need in one place.
               </p>
             </CardContent>
           </Card>
@@ -65,7 +72,8 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs leading-5 text-muted-foreground">
-                Ask questions in plain language instead of searching through long documents manually.
+                Ask questions in plain language instead of searching through
+                long documents manually.
               </p>
             </CardContent>
           </Card>
@@ -76,7 +84,8 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent>
               <p className="text-xs leading-5 text-muted-foreground">
-                Receive focused answers based on the content you have uploaded, not generic information.
+                Receive focused answers based on the content you have uploaded,
+                not generic information.
               </p>
             </CardContent>
           </Card>
@@ -106,24 +115,36 @@ export default async function DashboardPage() {
             ) : (
               <div className="divide-y divide-border">
                 {documents.slice(0, 3).map((document) => (
-                  <div key={document.id} className="space-y-1.5 px-4 py-3 sm:px-5">
+                  <div
+                    key={document.id}
+                    className="space-y-1.5 px-4 py-3 sm:px-5"
+                  >
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex min-w-0 items-center gap-3">
                         <RiFileTextLine className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate text-sm font-medium">{document.nombre}</span>
+                        <span className="truncate text-sm font-medium">
+                          {document.nombre}
+                        </span>
                       </div>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                         {document.processedPercentage}%
                       </span>
                     </div>
-                    <Progress value={document.processedPercentage} aria-label={`${document.nombre} processing progress`} />
+                    <Progress
+                      value={document.processedPercentage}
+                      aria-label={`${document.nombre} processing progress`}
+                    />
                     <p className="text-xs text-muted-foreground">
-                      {document.processedChunks} of {document.chunks} sections prepared
+                      {document.processedChunks} of {document.chunks} sections
+                      prepared
                     </p>
                   </div>
                 ))}
                 {documents.length > 3 && (
-                  <Link href="/dashboard/documentos" className="flex items-center justify-center gap-2 px-6 py-3 text-xs font-medium hover:bg-muted">
+                  <Link
+                    href="/dashboard/documentos"
+                    className="flex items-center justify-center gap-2 px-6 py-3 text-xs font-medium hover:bg-muted"
+                  >
                     View all documents <RiArrowRightLine className="size-3.5" />
                   </Link>
                 )}
@@ -145,7 +166,11 @@ export default async function DashboardPage() {
             ) : (
               <div className="divide-y divide-border">
                 {chats.slice(0, 3).map((chat) => (
-                  <Link key={chat.id} href="/dashboard/chat" className="flex items-center gap-2 py-2 text-xs hover:text-foreground">
+                  <Link
+                    key={chat.id}
+                    href="/dashboard/chat"
+                    className="flex items-center gap-2 py-2 text-xs hover:text-foreground"
+                  >
                     <RiChat3Line className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate">{chat.title}</span>
                   </Link>

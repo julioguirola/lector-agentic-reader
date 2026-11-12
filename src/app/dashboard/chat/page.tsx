@@ -20,7 +20,9 @@ export default async function ChatPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-foreground">Chat</h1>
-        <p className="text-sm text-muted-foreground">Ask questions using your uploaded knowledge.</p>
+        <p className="text-sm text-muted-foreground">
+          Ask questions using your uploaded knowledge.
+        </p>
       </div>
       <ChatWorkspace
         chats={chats.map(({ id, title }) => ({ id, title }))}

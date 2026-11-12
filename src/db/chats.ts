@@ -56,7 +56,11 @@ export class ChatRepository {
       .orderBy(asc(messages.createdAt));
   }
 
-  static async addMessage(chatId: string, role: "user" | "assistant", content: string) {
+  static async addMessage(
+    chatId: string,
+    role: "user" | "assistant",
+    content: string,
+  ) {
     const [message] = await db
       .insert(messages)
       .values({ chatId, role, content })
@@ -90,10 +94,7 @@ export class ChatRepository {
       .from(chunks)
       .innerJoin(documents, eq(chunks.documentId, documents.id))
       .where(
-        and(
-          eq(documents.userId, userId),
-          sql`${chunks.embedding} IS NOT NULL`,
-        ),
+        and(eq(documents.userId, userId), sql`${chunks.embedding} IS NOT NULL`),
       )
       .orderBy(distance)
       .limit(MAX_SEARCH_RESULTS);
@@ -113,7 +114,10 @@ export class ChatRepository {
       const separator = key.lastIndexOf(":");
       const documentId = key.slice(0, separator);
       const chunkIndex = Number(key.slice(separator + 1));
-      return and(eq(chunks.documentId, documentId), eq(chunks.chunkIndex, chunkIndex));
+      return and(
+        eq(chunks.documentId, documentId),
+        eq(chunks.chunkIndex, chunkIndex),
+      );
     });
 
     const contextRows = await db

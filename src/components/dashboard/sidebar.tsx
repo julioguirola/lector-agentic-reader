@@ -7,7 +7,12 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { RiChat3Line, RiFileLine, RiHomeLine, RiLogoutBoxLine } from "@remixicon/react";
+import {
+  RiChat3Line,
+  RiFileLine,
+  RiHomeLine,
+  RiLogoutBoxLine,
+} from "@remixicon/react";
 
 interface SidebarItem {
   href: string;
@@ -73,16 +78,10 @@ export default function Sidebar() {
                   setCollapsed((prev) => !prev);
                 }
               }}
-              aria-label={
-                isCollapsed
-                  ? "Expand sidebar"
-                  : "Collapse sidebar"
-              }
+              aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
               <span className="sr-only">
-                {isCollapsed
-                  ? "Expand sidebar"
-                  : "Collapse sidebar"}
+                {isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               </span>
               <RiHomeLine size={18} />
             </Button>
@@ -101,15 +100,11 @@ export default function Sidebar() {
                     : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               );
               return item.disabled ? (
-                  <div key={item.label} className={itemClassName} aria-disabled="true">
-                    <Icon
-                      size={18}
-                      className={cn("shrink-0", isCollapsed && "mx-auto")}
-                    />
-                    {!isCollapsed && <span className="font-medium">{item.label}</span>}
-                  </div>
-                ) : (
-                  <Link key={item.label} href={item.href} className={itemClassName}>
+                <div
+                  key={item.label}
+                  className={itemClassName}
+                  aria-disabled="true"
+                >
                   <Icon
                     size={18}
                     className={cn("shrink-0", isCollapsed && "mx-auto")}
@@ -117,8 +112,22 @@ export default function Sidebar() {
                   {!isCollapsed && (
                     <span className="font-medium">{item.label}</span>
                   )}
-                  </Link>
-                );
+                </div>
+              ) : (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={itemClassName}
+                >
+                  <Icon
+                    size={18}
+                    className={cn("shrink-0", isCollapsed && "mx-auto")}
+                  />
+                  {!isCollapsed && (
+                    <span className="font-medium">{item.label}</span>
+                  )}
+                </Link>
+              );
             })}
           </nav>
 
@@ -130,9 +139,7 @@ export default function Sidebar() {
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
             >
               <RiLogoutBoxLine size={18} className="shrink-0" />
-              {!isCollapsed && (
-                <span className="font-medium">Log out</span>
-              )}
+              {!isCollapsed && <span className="font-medium">Log out</span>}
             </Link>
           </div>
         </div>

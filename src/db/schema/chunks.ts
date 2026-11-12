@@ -1,4 +1,12 @@
-import { pgTable, uuid, bigserial, integer, text, vector, unique } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  uuid,
+  bigserial,
+  integer,
+  text,
+  vector,
+  unique,
+} from "drizzle-orm/pg-core";
 import { documents } from "./documents";
 
 export const chunks = pgTable(
