@@ -17,8 +17,9 @@ export default function DashboardBreadcrumb() {
 
   const segments: string[] = pathname.split("/").filter(Boolean);
   const breadcrumbItems: Record<string, string> = {
-    "/dashboard": "Home",
-    "/dashboard/documentos": "Documents",
+  "/dashboard": "Home",
+  "/dashboard/documentos": "Documents",
+  "/dashboard/chat": "Chat",
   };
 
   const items: { label: string; href: string; isLast: boolean }[] =

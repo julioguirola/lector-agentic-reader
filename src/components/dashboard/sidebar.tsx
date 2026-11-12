@@ -7,17 +7,19 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { RiFileLine, RiHomeLine, RiLogoutBoxLine } from "@remixicon/react";
+import { RiChat3Line, RiFileLine, RiHomeLine, RiLogoutBoxLine } from "@remixicon/react";
 
 interface SidebarItem {
   href: string;
   label: string;
   icon: React.ElementType;
+  disabled?: boolean;
 }
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/dashboard", label: "Home", icon: RiHomeLine },
   { href: "/dashboard/documentos", label: "Documents", icon: RiFileLine },
+  { href: "/dashboard/chat", label: "Chat", icon: RiChat3Line },
 ];
 
 export default function Sidebar() {
@@ -90,17 +92,24 @@ export default function Sidebar() {
             {SIDEBAR_ITEMS.map((item) => {
               const active = isActive(item.href);
               const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                    active
-                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                  )}
-                >
+              const itemClassName = cn(
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                item.disabled
+                  ? "cursor-not-allowed text-sidebar-foreground/50"
+                  : active
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              );
+              return item.disabled ? (
+                  <div key={item.label} className={itemClassName} aria-disabled="true">
+                    <Icon
+                      size={18}
+                      className={cn("shrink-0", isCollapsed && "mx-auto")}
+                    />
+                    {!isCollapsed && <span className="font-medium">{item.label}</span>}
+                  </div>
+                ) : (
+                  <Link key={item.label} href={item.href} className={itemClassName}>
                   <Icon
                     size={18}
                     className={cn("shrink-0", isCollapsed && "mx-auto")}
@@ -108,8 +117,8 @@ export default function Sidebar() {
                   {!isCollapsed && (
                     <span className="font-medium">{item.label}</span>
                   )}
-                </Link>
-              );
+                  </Link>
+                );
             })}
           </nav>
 

@@ -42,7 +42,7 @@ export default async function DocumentosPage() {
             <TableRow>
               <TableHead>File</TableHead>
               <TableHead className="w-20 text-center">Chunks</TableHead>
-              <TableHead className="w-32 text-right">Procesado</TableHead>
+              <TableHead className="w-32 text-right">Processed</TableHead>
               <TableHead className="w-32 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
