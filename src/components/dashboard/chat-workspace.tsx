@@ -137,7 +137,7 @@ export default function ChatWorkspace({
   }
 
   return (
-    <div className="grid h-[calc(100dvh-11rem)] min-h-0 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="grid h-[calc(100dvh-11rem)] min-h-225 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3">
           <CardTitle>Chats</CardTitle>
@@ -158,7 +158,7 @@ export default function ChatWorkspace({
           ) : (
             <div className="space-y-1">
               {chatList.map((chat) => (
-               <button
+                <button
                   key={chat.id}
                   type="button"
                   onClick={() => selectChat(chat.id)}
@@ -223,12 +223,10 @@ export default function ChatWorkspace({
                         className="size-4 animate-spin"
                         aria-label="Generating answer"
                       />
+                    ) : message.role === "assistant" ? (
+                      <ResponseMarkdown text={message.content} />
                     ) : (
-                      message.role === "assistant" ? (
-                        <ResponseMarkdown text={message.content} />
-                      ) : (
-                        message.content
-                      )
+                      message.content
                     )}
                   </div>
                 </div>

@@ -47,7 +47,7 @@ export default function Sidebar() {
           isMobile
             ? mobileOpen
               ? "fixed left-0 top-0 z-20 w-64 translate-x-0"
-              : "relative w-16 translate-x-0"
+              : "relative w-13 translate-x-0"
             : collapsed
               ? "w-16"
               : "w-64",

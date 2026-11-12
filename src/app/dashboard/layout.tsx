@@ -11,10 +11,10 @@ type DashboardLayoutProps = {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
-    <div className="flex h-full w-full bg-background">
+    <div className="flex h-screen w-full bg-background">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0">
         <header className="flex h-12 items-center justify-between border-b border-background bg-background px-4 sm:px-6 shrink-0 z-10">
           <DashboardBreadcrumb />
           <Suspense
@@ -24,7 +24,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           </Suspense>
         </header>
 
-        <main className="flex-1 overflow-y-auto bg-background">
+        <main className="flex-1 min-h-0 overflow-y-auto bg-background">
           <div className="mx-auto max-w-7xl px-6 py-4 sm:px-6 lg:px-8">
             <div className="flex flex-col gap-4">
               <Suspense fallback={<DashboardLoadingSkeleton />}>
