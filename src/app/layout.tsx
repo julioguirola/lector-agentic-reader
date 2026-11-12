@@ -7,6 +7,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Suspense } from "react";
 
 const merriweatherHeading = Merriweather({
@@ -50,7 +51,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       )}
     >
       <body className="min-h-full flex flex-col">
-        <Suspense>{children}</Suspense>
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen items-center justify-center p-8">
+              <Skeleton className="h-8 w-32" aria-label="Loading page" />
+            </div>
+          }
+        >
+          {children}
+        </Suspense>
       </body>
     </html>
   );
