@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSidebarStore } from "@/store/useSidebarStore";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -28,10 +29,22 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
 ];
 
 export default function Sidebar() {
-  const [collapsed, setCollapsed] = React.useState(false);
   const isMobile = useIsMobile();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [hydrated, setHydrated] = React.useState(false);
+
+  const storeCollapsed = useSidebarStore((state) => state.collapsed);
+  const setCollapsed = useSidebarStore((state) => state.setCollapsed);
+  const collapsed = hydrated ? storeCollapsed : false;
   const pathname = usePathname();
+
+  React.useEffect(() => {
+    // Hydrate after mounting so the server-rendered HTML (expanded sidebar)
+    // matches the first client render, avoiding a hydration mismatch. The
+    // persisted preference is applied once hydration completes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHydrated(true);
+  }, []);
   const isCollapsed = isMobile ? !mobileOpen : collapsed;
 
   const isActive = (href: string) => {
@@ -75,7 +88,7 @@ export default function Sidebar() {
                 if (isMobile) {
                   setMobileOpen((prev) => !prev);
                 } else {
-                  setCollapsed((prev) => !prev);
+                  setCollapsed(!collapsed);
                 }
               }}
               aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
