@@ -19,6 +19,7 @@ import { getChatMessages, sendChatMessage } from "@/app/dashboard/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import ResponseMarkdown from "@/components/dashboard/response-markdown";
 
 type ChatSummary = { id: string; title: string };
 type ChatMessage = {
@@ -199,7 +200,11 @@ export default function ChatWorkspace({
                         aria-label="Generating answer"
                       />
                     ) : (
-                      message.content
+                      message.role === "assistant" ? (
+                        <ResponseMarkdown text={message.content} />
+                      ) : (
+                        message.content
+                      )
                     )}
                   </div>
                 </div>
