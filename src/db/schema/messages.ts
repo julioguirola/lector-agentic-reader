@@ -4,7 +4,6 @@ import {
   text,
   timestamp,
   uuid,
-  varchar,
 } from "drizzle-orm/pg-core";
 
 import { chats } from "./chats";
@@ -16,8 +15,8 @@ export const messages = pgTable(
     chatId: uuid("chat_id")
       .notNull()
       .references(() => chats.id, { onDelete: "cascade" }),
-    role: varchar("role", { enum: ["user", "assistant"] }).notNull(),
-    content: text("content").notNull(),
+    question: text("question").notNull(),
+    answer: text("answer").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

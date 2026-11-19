@@ -1,10 +1,33 @@
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/db";
-import { chats, chunks, documents, messages } from "@/db/schema";
+import {
+  chats,
+  chunks,
+  documents,
+  messageChunks,
+  messages,
+} from "@/db/schema";
 import { embed } from "@/lib/embedder";
 
 const MAX_SEARCH_RESULTS = 15;
+
+export type ChunkReference = {
+  id: string;
+  documentId: string;
+  documentName: string;
+  chunkIndex: number;
+  content: string;
+  isPrimary: boolean;
+};
+
+export type ChatMessageWithChunks = {
+  id: string;
+  question: string;
+  answer: string;
+  createdAt: Date;
+  chunks: ChunkReference[];
+};
 
 export class ChatRepository {
   static async listByUser(userId: string) {
@@ -44,42 +67,98 @@ export class ChatRepository {
   }
 
   static async listMessages(chatId: string) {
-    return db
+    const rows = await db
       .select({
         id: messages.id,
-        role: messages.role,
-        content: messages.content,
+        question: messages.question,
+        answer: messages.answer,
         createdAt: messages.createdAt,
+        chunkId: messageChunks.chunkId,
+        chunkDocumentId: chunks.id,
+        documentName: documents.nombre,
+        chunkIndex: chunks.chunkIndex,
+        chunkContent: chunks.content,
+        chunkIsPrimary: messageChunks.isPrimary,
       })
       .from(messages)
+      .leftJoin(messageChunks, eq(messageChunks.messageId, messages.id))
+      .leftJoin(chunks, eq(chunks.id, messageChunks.chunkId))
+      .leftJoin(documents, eq(documents.id, chunks.documentId))
       .where(eq(messages.chatId, chatId))
-      .orderBy(asc(messages.createdAt));
+      .orderBy(asc(messages.createdAt), asc(chunks.chunkIndex));
+
+    const byMessage = new Map<string, ChatMessageWithChunks>();
+    for (const row of rows) {
+      let message = byMessage.get(row.id);
+      if (!message) {
+        message = {
+          id: row.id,
+          question: row.question,
+          answer: row.answer,
+          createdAt: row.createdAt,
+          chunks: [],
+        };
+        byMessage.set(row.id, message);
+      }
+      if (row.chunkId) {
+        message.chunks.push({
+          id: String(row.chunkId),
+          documentId: String(row.chunkDocumentId!),
+          documentName: row.documentName!,
+          chunkIndex: row.chunkIndex!,
+          content: row.chunkContent!,
+          isPrimary: row.chunkIsPrimary ?? false,
+        });
+      }
+    }
+
+    return [...byMessage.values()];
   }
 
-  static async addMessage(
+  static async addQAMessage(
     chatId: string,
-    role: "user" | "assistant",
-    content: string,
+    question: string,
+    answer: string,
+    chunks: ChunkReference[],
   ) {
     const [message] = await db
       .insert(messages)
-      .values({ chatId, role, content })
+      .values({ chatId, question, answer })
       .returning({
         id: messages.id,
-        role: messages.role,
-        content: messages.content,
+        question: messages.question,
+        answer: messages.answer,
         createdAt: messages.createdAt,
       });
+
+    if (chunks.length) {
+      await db.insert(messageChunks).values(
+        chunks.map((chunk) => ({
+          messageId: message.id,
+          chunkId: BigInt(chunk.id),
+          isPrimary: chunk.isPrimary,
+        })),
+      );
+    }
 
     await db
       .update(chats)
       .set({ updatedAt: new Date() })
       .where(eq(chats.id, chatId));
 
-    return message;
+    return {
+      id: message.id,
+      question: message.question,
+      answer: message.answer,
+      createdAt: message.createdAt,
+      chunks,
+    };
   }
 
-  static async findContext(question: string, userId: string) {
+  static async findContext(
+    question: string,
+    userId: string,
+  ): Promise<{ context: string; chunks: ChunkReference[] }> {
     const questionEmbedding = await embed(question, "query");
     const vector = JSON.stringify(questionEmbedding);
     const distance = sql<number>`${chunks.embedding} <=> ${vector}::vector`;
@@ -100,9 +179,15 @@ export class ChatRepository {
       .limit(MAX_SEARCH_RESULTS);
 
     if (!nearest.length) {
-      return "No relevant document context was found.";
+      return {
+        context: "No relevant document context was found.",
+        chunks: [],
+      };
     }
 
+    const nearestKeys = new Set<string>(
+      nearest.map((result) => `${result.documentId}:${result.chunkIndex}`),
+    );
     const contextKeys = new Set<string>(
       nearest.flatMap((result) =>
         [result.chunkIndex - 1, result.chunkIndex, result.chunkIndex + 1].map(
@@ -122,6 +207,8 @@ export class ChatRepository {
 
     const contextRows = await db
       .select({
+        id: chunks.id,
+        documentId: chunks.documentId,
         documentName: documents.nombre,
         chunkIndex: chunks.chunkIndex,
         content: chunks.content,
@@ -131,11 +218,23 @@ export class ChatRepository {
       .where(and(eq(documents.userId, userId), or(...contextConditions)))
       .orderBy(asc(documents.nombre), asc(chunks.chunkIndex));
 
-    return contextRows
-      .map(
-        (row) =>
-          `[Document: ${row.documentName}, section ${row.chunkIndex + 1}]\n${row.content}`,
-      )
-      .join("\n\n");
+    const chunksResult: ChunkReference[] = contextRows.map((row) => ({
+      id: String(row.id),
+      documentId: row.documentId,
+      documentName: row.documentName,
+      chunkIndex: row.chunkIndex,
+      content: row.content,
+      isPrimary: nearestKeys.has(`${row.documentId}:${row.chunkIndex}`),
+    }));
+
+    return {
+      context: chunksResult
+        .map(
+          (row) =>
+            `[Document: ${row.documentName}, section ${row.chunkIndex + 1}]\n${row.content}`,
+        )
+        .join("\n\n"),
+      chunks: chunksResult,
+    };
   }
 }

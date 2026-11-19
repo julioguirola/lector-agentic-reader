@@ -11,6 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Stack del proyecto
 
 - **ORM:** Drizzle ORM con PostgreSQL (`drizzle-orm/node-postgres`), instancia expuesta desde `src/db/db.ts` mediante `drizzle(process.env.DATABASE_URL!)`.
+- **Migraciones:** generar siempre con `pnpm run migration:generate --name=<migration name>`. No crear archivos de migración manualmente en `drizzle/`.
 - **Logger:** Pino (`src/lib/logger.ts`), expuesto como `logger`. Usar `logger.info(...)` en lugar de `console.log`.
 - **UI:** Componentes shadcn/ui en `src/components/ui/`, configurados en `components.json` (estilo `base-lyra`, RSC, Tailwind CSS variables, iconos Remix Icon).
 

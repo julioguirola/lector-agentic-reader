@@ -50,8 +50,7 @@ export async function sendChatMessage(chatId: string | null, question: string) {
     return { error: "Could not create the chat." };
   }
 
-  await ChatRepository.addMessage(chat.id, "user", trimmedQuestion);
-  const context = await ChatRepository.findContext(
+  const { context, chunks } = await ChatRepository.findContext(
     trimmedQuestion,
     session.userId,
   );
@@ -79,10 +78,11 @@ export async function sendChatMessage(chatId: string | null, question: string) {
   });
   const answer =
     completion.choices[0]?.message?.content?.trim() || UNKNOWN_ANSWER;
-  const assistantMessage = await ChatRepository.addMessage(
+  const message = await ChatRepository.addQAMessage(
     chat.id,
-    "assistant",
+    trimmedQuestion,
     answer,
+    chunks,
   );
 
   revalidatePath("/dashboard");
@@ -90,6 +90,6 @@ export async function sendChatMessage(chatId: string | null, question: string) {
 
   return {
     chat: { id: chat.id, title: chat.title },
-    message: assistantMessage,
+    message,
   };
 }

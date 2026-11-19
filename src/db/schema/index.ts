@@ -4,3 +4,4 @@ export { documents } from "./documents";
 export { chunks } from "./chunks";
 export { chats } from "./chats";
 export { messages } from "./messages";
+export { messageChunks } from "./message-chunks";

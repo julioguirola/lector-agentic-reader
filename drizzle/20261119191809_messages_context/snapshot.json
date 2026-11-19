@@ -1,0 +1,285 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "3babbf69-5c78-4db6-a3be-99e12e1aab0e",
+  "prevIds": [
+    "7f4ce44e-bef4-4830-a346-ce17ddbdca4b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "message_chunks"
+      ],
+      "writes": [
+        "s|tbl|public.message_chunks",
+        "n|tbl|public.message_chunks",
+        "e|tbl|public.message_chunks",
+        "n|rel|public.message_chunks",
+        "n|type|public.message_chunks",
+        "n|rel|public.message_chunks_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "messages",
+        "question"
+      ],
+      "writes": [
+        "s|col|public.messages.question",
+        "n|col|public.messages.question",
+        "e|col|public.messages.question"
+      ],
+      "reads": [
+        "n|tbl|public.messages",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "messages",
+        "answer"
+      ],
+      "writes": [
+        "s|col|public.messages.answer",
+        "n|col|public.messages.answer",
+        "e|col|public.messages.answer"
+      ],
+      "reads": [
+        "n|tbl|public.messages",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "messages",
+        "role"
+      ],
+      "writes": [
+        "s|col|public.messages.role",
+        "n|col|public.messages.role",
+        "e|col|public.messages.role"
+      ],
+      "reads": [
+        "n|tbl|public.messages",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "messages",
+        "content"
+      ],
+      "writes": [
+        "s|col|public.messages.content",
+        "n|col|public.messages.content",
+        "e|col|public.messages.content"
+      ],
+      "reads": [
+        "n|tbl|public.messages",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "message_chunks"
+      ],
+      "writes": [
+        "s|fk|public.message_chunks.message_chunks_message_id_messages_id_fkey",
+        "n|fk|public.message_chunks.message_chunks_message_id_messages_id_fkey",
+        "e|fk|public.message_chunks.message_chunks_message_id_messages_id_fkey",
+        "n|con|public.message_chunks.message_chunks_message_id_messages_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.message_chunks",
+        "n|sch|public",
+        "n|tbl|public.messages",
+        "n|sch|public",
+        "n|col|public.message_chunks.message_id",
+        "n|col|public.messages.id",
+        "e|uniqueness|public.messages.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "message_chunks"
+      ],
+      "writes": [
+        "s|fk|public.message_chunks.message_chunks_chunk_id_chunks_id_fkey",
+        "n|fk|public.message_chunks.message_chunks_chunk_id_chunks_id_fkey",
+        "e|fk|public.message_chunks.message_chunks_chunk_id_chunks_id_fkey",
+        "n|con|public.message_chunks.message_chunks_chunk_id_chunks_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.message_chunks",
+        "n|sch|public",
+        "n|tbl|public.chunks",
+        "n|sch|public",
+        "n|col|public.message_chunks.chunk_id",
+        "n|col|public.chunks.id",
+        "e|uniqueness|public.chunks.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "message_chunks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "message_chunks",
+        "name": "message_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "message_chunks",
+        "name": "chunk_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "messages",
+        "name": "question",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "messages",
+        "name": "answer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "message_chunks",
+        "name": "message_chunks_message_id_messages_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "message_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "messages",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "message_chunks",
+        "name": "message_chunks_chunk_id_chunks_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "chunk_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "chunks",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "message_chunks",
+        "name": "message_chunks_pkey",
+        "columns": [
+          "message_id",
+          "chunk_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"messages\",\"role\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"messages\",\"content\"]"
+    }
+  ]
+}

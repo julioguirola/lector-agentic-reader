@@ -23,13 +23,69 @@ import { Skeleton } from "@/components/ui/skeleton";
 import ResponseMarkdown from "@/components/dashboard/response-markdown";
 
 type ChatSummary = { id: string; title: string };
+
+type ChunkSummary = {
+  id: string;
+  documentId: string;
+  documentName: string;
+  chunkIndex: number;
+  content: string;
+  isPrimary: boolean;
+};
+
 type ChatMessage = {
   id: string;
-  role: "user" | "assistant";
-  content: string;
+  question: string;
+  answer: string;
   createdAt: Date;
+  chunks: ChunkSummary[];
   pending?: boolean;
 };
+
+function ContextChunks({ chunks }: { chunks: ChunkSummary[] }) {
+  if (!chunks.length) return null;
+
+  return (
+    <details className="mt-2 w-full border rounded-md border-border p-2 text-sm">
+      <summary
+        className="cursor-pointer list-item font-medium text-foreground hover:underline selection:bg-primary selection:text-primary-foreground"
+      >
+        Show document context ({chunks.length} section{
+          chunks.length !== 1 ? "s" : ""
+        } used)
+      </summary>
+      <div className="mt-2 space-y-2">
+        {[...chunks]
+          .sort(
+            (a, b) =>
+              BigInt(a.id) < BigInt(b.id)
+                ? -1
+                : BigInt(a.id) > BigInt(b.id)
+                  ? 1
+                  : 0,
+          )
+          .map((chunk) => (
+            <div
+              key={`${chunk.documentId}-${chunk.chunkIndex}`}
+              className={`p-2 rounded border ${chunk.isPrimary ? "border-primary bg-primary/10" : "border-border bg-muted"}`}
+            >
+              <p className="flex items-center gap-1 text-[0.75em] leading-4 text-muted-foreground truncate">
+                {chunk.isPrimary && (
+                  <span className="mr-1 text-[0.65em] px-1.5 py-0.5 rounded bg-primary text-primary-foreground text-xs font-medium">
+                    Principal
+                  </span>
+                )}
+                {chunk.documentName} &middot; section {chunk.chunkIndex + 1}
+              </p>
+              <p className="mt-1 text-[0.85em] leading-5 text-foreground">
+                {chunk.content}
+              </p>
+            </div>
+          ))}
+      </div>
+    </details>
+  );
+}
 
 export default function ChatWorkspace({
   chats,
@@ -42,7 +98,7 @@ export default function ChatWorkspace({
 }) {
   const [chatList, setChatList] = useState(chats);
   const [activeChatId, setActiveChatId] = useState(initialChatId);
-  const [messages, setMessages] = useState(initialMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
@@ -85,27 +141,22 @@ export default function ChatWorkspace({
     const text = question.trim();
     setQuestion("");
     setError(null);
-    const userMessage: ChatMessage = {
-      id: `user-${Date.now()}`,
-      role: "user",
-      content: text,
-      createdAt: new Date(),
-    };
-    const pendingMessage: ChatMessage = {
-      id: `assistant-pending-${Date.now()}`,
-      role: "assistant",
-      content: "",
+    const optimisticMessage: ChatMessage = {
+      id: `optimistic-${Date.now()}`,
+      question: text,
+      answer: "",
+      chunks: [],
       createdAt: new Date(),
       pending: true,
     };
-    setMessages((current) => [...current, userMessage, pendingMessage]);
+    setMessages((current) => [...current, optimisticMessage]);
     startTransition(async () => {
       const result = await sendChatMessage(activeChatId, text);
       if (result.error) {
         setError(result.error);
         setQuestion(text);
         setMessages((current) =>
-          current.filter((message) => message.id !== pendingMessage.id),
+          current.filter((message) => message.id !== optimisticMessage.id),
         );
         return;
       }
@@ -113,7 +164,7 @@ export default function ChatWorkspace({
         setError("The answer could not be generated.");
         setQuestion(text);
         setMessages((current) =>
-          current.filter((message) => message.id !== pendingMessage.id),
+          current.filter((message) => message.id !== optimisticMessage.id),
         );
         return;
       }
@@ -123,7 +174,9 @@ export default function ChatWorkspace({
       setActiveChatId(result.chat.id);
       setMessages((current) =>
         current.map((message) =>
-          message.id === pendingMessage.id ? result.message! : message,
+          message.id === optimisticMessage.id
+            ? { ...result.message, id: result.message.id }
+            : message,
         ),
       );
     });
@@ -213,22 +266,32 @@ export default function ChatWorkspace({
               messages.map((message) => (
                 <div
                   key={message.id}
-                  className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                  className="space-y-2"
                 >
-                  <div
-                    className={`max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 ${message.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}
-                  >
-                    {message.pending ? (
+                  <div className="flex justify-end">
+                    <div
+                      className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 rounded-lg bg-primary text-primary-foreground"
+                    >
+                      {message.question}
+                    </div>
+                  </div>
+                  {message.pending ? (
+                    <div className="flex justify-start">
                       <RiLoader4Line
                         className="size-4 animate-spin"
                         aria-label="Generating answer"
                       />
-                    ) : message.role === "assistant" ? (
-                      <ResponseMarkdown text={message.content} />
-                    ) : (
-                      message.content
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="flex justify-start">
+                      <div
+                        className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground"
+                      >
+                        <ResponseMarkdown text={message.answer} />
+                        <ContextChunks chunks={message.chunks} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))
             )}

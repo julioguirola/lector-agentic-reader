@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "488cc624-1bd1-446d-8006-554c20f56916",
+  "prevIds": [
+    "3babbf69-5c78-4db6-a3be-99e12e1aab0e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "message_chunks",
+        "is_primary"
+      ],
+      "writes": [
+        "s|col|public.message_chunks.is_primary",
+        "n|col|public.message_chunks.is_primary",
+        "e|col|public.message_chunks.is_primary"
+      ],
+      "reads": [
+        "n|tbl|public.message_chunks",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "message_chunks",
+        "name": "is_primary",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
