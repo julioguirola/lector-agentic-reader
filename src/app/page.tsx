@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -50,12 +51,12 @@ export default async function Home() {
                   base, using the information in all your uploaded documents.
                 </p>
                 <div className="mt-10 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-4">
-                  <form action="/auth/login" method="GET">
+                  <Link href="/auth/login">
                     <Button size="lg" className="w-full sm:w-auto">
                       Log in with Google{" "}
                       <RiArrowRightLine className="ml-2 size-5" />
                     </Button>
-                  </form>
+                  </Link>
                   <a
                     href="#features"
                     className="mt-4 sm:mt-0 text-sm font-medium text-primary underline-offset-4 hover:underline sm:ml-4"
@@ -132,12 +133,12 @@ export default async function Home() {
                 Join thousands of teams organizing their knowledge with Lector.
               </p>
               <div className="mt-10">
-                <form action="/auth/login" method="GET">
+                <Link href="/auth/login">
                   <Button size="lg" className="w-full sm:w-auto mx-auto">
                     Log in with Google{" "}
                     <RiArrowRightLine className="ml-2 size-5" />
                   </Button>
-                </form>
+                </Link>
               </div>
             </div>
           </section>
