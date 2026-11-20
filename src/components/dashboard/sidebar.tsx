@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import {
+  RiBarChartLine,
   RiChat3Line,
   RiFileLine,
   RiHomeLine,
@@ -26,6 +27,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/dashboard", label: "Home", icon: RiHomeLine },
   { href: "/dashboard/documentos", label: "Documents", icon: RiFileLine },
   { href: "/dashboard/chat", label: "Chat", icon: RiChat3Line },
+  { href: "/dashboard/estadisticas", label: "Statistics", icon: RiBarChartLine },
 ];
 
 export default function Sidebar() {

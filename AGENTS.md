@@ -23,3 +23,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Todos los textos visibles de la web deben estar en inglés.** No usar español en strings de interfaz, mensajes de error visibles al usuario, etiquetas, placeholders, ni textos de página. Los mensajes de log del servidor son opcionales pero se recomienda mantenerlos en inglés.
 - El componente que muestra la foto del usuario (`UserAvatar`) debe cachearse con `React.memo` para evitar re-renders innecesarios.
 - **Suspense y Skeleton para componentes asíncronos:** cuando un componente de interfaz de usuario utilice alguna función con `await` (lectura de sesión, consultas a base de datos, Server Actions, etc.), el componente padre donde se utilice debe envolverlo con `<Suspense fallback={<Skeleton ... />} />` y crear un archivo `loading.tsx` por segmento de ruta cuando aplique, para que el usuario nunca vea una pantalla en blanco mientras se resuelven los datos.
+
+## Gráficos (Charts)
+
+- Cuando vayas a trabajar con gráficos, siempre lee `docs/charts.md` como documentación de referencia antes de escribir código. El proyecto usa Recharts con los componentes de shadcn/ui (`ChartContainer`, `ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`) definidos en `docs/charts.md`.
