@@ -1,0 +1,13 @@
+volumes:
+  lector_data:
+services:
+  lector-db:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    ports:
+      - 5432:5432
+    environment:
+      - POSTGRES_DB=lector-db
+      - POSTGRES_USER=lector-user
+      - POSTGRES_PASSWORD=lector-pw
+    volumes:
+      - lector_data:/var/lib/postgresql/data
