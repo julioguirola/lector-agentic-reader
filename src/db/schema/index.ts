@@ -5,3 +5,5 @@ export { chunks } from "./chunks";
 export { chats } from "./chats";
 export { messages } from "./messages";
 export { messageChunks } from "./message-chunks";
+export { dataBases } from "./data-bases";
+export { dataBasesMessagesSteps } from "./data-bases-messages-steps";

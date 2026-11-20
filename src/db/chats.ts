@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 
 import { db } from "@/db/db";
 import {
@@ -39,7 +39,7 @@ export class ChatRepository {
         updatedAt: chats.updatedAt,
       })
       .from(chats)
-      .where(eq(chats.userId, userId))
+      .where(and(eq(chats.userId, userId), isNull(chats.databaseId)))
       .orderBy(desc(chats.updatedAt));
   }
 

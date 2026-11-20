@@ -1,0 +1,134 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e597aaa0-ea1d-48f2-97c8-803d98fa77b3",
+  "prevIds": [
+    "30bfd481-278e-4114-b305-a641385d69ff"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chats",
+        "database_id"
+      ],
+      "writes": [
+        "s|col|public.chats.database_id",
+        "n|col|public.chats.database_id",
+        "e|col|public.chats.database_id"
+      ],
+      "reads": [
+        "n|tbl|public.chats",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "chats",
+        "chats_database_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.chats_database_id_idx",
+        "n|idx|public.chats_database_id_idx",
+        "e|idx|public.chats_database_id_idx",
+        "n|rel|public.chats_database_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.chats",
+        "n|sch|public",
+        "n|col|public.chats.database_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "chats"
+      ],
+      "writes": [
+        "s|fk|public.chats.chats_database_id_data_bases_id_fkey",
+        "n|fk|public.chats.chats_database_id_data_bases_id_fkey",
+        "e|fk|public.chats.chats_database_id_data_bases_id_fkey",
+        "n|con|public.chats.chats_database_id_data_bases_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.chats",
+        "n|sch|public",
+        "n|tbl|public.data_bases",
+        "n|sch|public",
+        "n|col|public.chats.database_id",
+        "n|col|public.data_bases.id",
+        "e|uniqueness|public.data_bases.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chats",
+        "name": "database_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chats",
+        "name": "chats_database_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "database_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chats",
+        "name": "chats_database_id_data_bases_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "database_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "data_bases",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

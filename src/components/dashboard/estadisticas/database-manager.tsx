@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { connectDatabase, deleteDatabase, getChatForDatabase, listDatabases } from "@/app/dashboard/estadisticas/actions";
+
+type DatabaseSummary = {
+  id: string;
+  name: string | null;
+  connectedAt: Date;
+};
+
+type DatabaseSelection = {
+  databaseId: string;
+  databaseName: string | null;
+  chatId: string | null;
+};
+
+export function DatabaseManager({
+  onDatabaseSelect,
+}: {
+  onDatabaseSelect: (selection: DatabaseSelection) => void;
+}) {
+  const [databases, setDatabases] = useState<DatabaseSummary[]>([]);
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
+  const [host, setHost] = useState("");
+  const [port, setPort] = useState("5432");
+  const [database, setDatabase] = useState("");
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadDatabases();
+  }, []);
+
+  async function loadDatabases() {
+    const result = await listDatabases();
+    if (result.error) {
+      setError(result.error);
+    } else {
+      setDatabases(result.databases || []);
+    }
+  }
+
+  function buildConnectionUrl(): string {
+    return `postgresql://${user}:${encodeURIComponent(password)}@${host}:${port}/${database}`;
+  }
+
+  async function handleConnect(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setLoading(true);
+
+    if (!user.trim() || !host.trim() || !database.trim()) {
+      setError("User, host and database are required.");
+      setLoading(false);
+      return;
+    }
+
+    const url = buildConnectionUrl();
+
+    try {
+      const result = await connectDatabase(url, name || null);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setSuccess("Database connected successfully.");
+        setUser("");
+        setPassword("");
+        setHost("");
+        setPort("5432");
+        setDatabase("");
+        setName("");
+        await loadDatabases();
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!window.confirm("Are you sure you want to remove this database?")) {
+      return;
+    }
+    const result = await deleteDatabase(id);
+    if (result.error) {
+      setError(result.error);
+    } else {
+      await loadDatabases();
+    }
+  }
+
+  async function handleSelect(id: string, name: string | null) {
+    const result = await getChatForDatabase(id);
+    const chatId = result.chatId ?? null;
+    onDatabaseSelect({ databaseId: id, databaseName: name, chatId });
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Connect a database</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form onSubmit={handleConnect} className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-3">
+              <div className="space-y-1">
+                <Label htmlFor="db-user">User</Label>
+                <Input
+                  id="db-user"
+                  type="text"
+                  placeholder="dbuser"
+                  value={user}
+                  onChange={(event) => setUser(event.target.value)}
+                  disabled={loading}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="db-password">Password</Label>
+                <Input
+                  id="db-password"
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={loading}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="db-host">Host</Label>
+                <Input
+                  id="db-host"
+                  type="text"
+                  placeholder="localhost"
+                  value={host}
+                  onChange={(event) => setHost(event.target.value)}
+                  disabled={loading}
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              <div className="space-y-1">
+                <Label htmlFor="db-port">Port</Label>
+                <Input
+                  id="db-port"
+                  type="number"
+                  placeholder="5432"
+                  value={port}
+                  onChange={(event) => setPort(event.target.value)}
+                  disabled={loading}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="db-name">Database</Label>
+                <Input
+                  id="db-name"
+                  type="text"
+                  placeholder="mydb"
+                  value={database}
+                  onChange={(event) => setDatabase(event.target.value)}
+                  disabled={loading}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="db-nickname">Nickname (optional)</Label>
+                <Input
+                  id="db-nickname"
+                  type="text"
+                  placeholder="My production database"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  disabled={loading}
+                />
+              </div>
+            </div>
+            <Button
+              type="submit"
+              disabled={
+                loading ||
+                !user.trim() ||
+                !host.trim() ||
+                !database.trim()
+              }
+              className="w-full"
+            >
+              {loading ? "Connecting..." : "Connect database"}
+            </Button>
+          </form>
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          {success && <p className="text-xs text-foreground">{success}</p>}
+        </CardContent>
+      </Card>
+
+      {databases.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Your databases</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {databases.map((db) => (
+              <div
+                key={db.id}
+                className="flex items-center justify-between gap-2 p-3 border rounded-md hover:bg-muted cursor-pointer transition-colors"
+                onClick={() => handleSelect(db.id, db.name || null)}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium text-sm text-foreground truncate">
+                    {db.name || "Unnamed database"}
+                  </div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    Connected {new Date(db.connectedAt).toLocaleDateString()}
+                  </div>
+                </div>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleDelete(db.id);
+                  }}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
