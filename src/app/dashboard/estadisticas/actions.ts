@@ -14,6 +14,9 @@ import { and, desc, eq } from "drizzle-orm";
 
 const MAX_ITERATIONS = 10;
 
+// Maximum number of previous conversation turns to include as context.
+const MAX_CONTEXT_MESSAGES = 10;
+
 // Each server action invocation is stateless, so we create and dispose
 // the connection per call.
 
@@ -227,6 +230,17 @@ export async function askDatabaseQuestion(
     resolvedChatId = chat.id;
   }
 
+  // Use previous conversation turns as context so the agent can follow the
+  // ongoing conversation (excluding the question being answered now).
+  const previousMessages = (await DataBaseMessageRepository.listMessagesByChat(
+    resolvedChatId,
+  )).slice(-MAX_CONTEXT_MESSAGES);
+  const historyMessages: { role: "user" | "assistant"; content: string }[] =
+    previousMessages.flatMap((message) => [
+      { role: "user", content: message.question },
+      { role: "assistant", content: message.answer },
+    ]);
+
   const connection = new PostgresConnection();
   const cycles: AgentCycleStep[] = [];
 
@@ -341,6 +355,7 @@ ${trimmedQuestion}
         temperature: 0.1,
         messages: [
           { role: "system", content: systemPrompt },
+          ...historyMessages,
           { role: "user", content: userPrompt },
         ],
       });
@@ -488,6 +503,7 @@ ${trimmedQuestion}
               content:
                 "You are a validation expert. Given a user question, a SQL query, and the query results, determine if the results fully answer the question. Respond with exactly 'YES' if the results answer the question, or 'NO' followed by a brief explanation of what is missing.",
             },
+            ...historyMessages,
             {
               role: "user",
               content: `User question: ${trimmedQuestion}\n\nSQL query: ${sql}\n\nQuery results (${rows.length} rows):\n${JSON.stringify(rows.slice(0, 20), null, 2)}\n\nDoes this answer the question?`,
@@ -547,6 +563,7 @@ ${trimmedQuestion}
                 content:
                   "You are a helpful assistant. Answer the user's question using only the provided query results. Be concise and clear. If the results are empty, say so.",
               },
+              ...historyMessages,
               {
                 role: "user",
                 content: `User question: ${trimmedQuestion}\n\nQuery results:\n${JSON.stringify(rows, null, 2)}`,
