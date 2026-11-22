@@ -16,6 +16,13 @@ export interface TableInfo {
   columns: ColumnInfo[];
 }
 
+export interface ForeignKeyInfo {
+  sourceTable: string;
+  sourceColumn: string;
+  targetTable: string;
+  targetColumn: string;
+}
+
 export class PostgresConnection {
   private pool: Pool | null = null;
 
@@ -93,6 +100,50 @@ export class PostgresConnection {
       }
 
       return Array.from(tables.values());
+    } finally {
+      client.release();
+    }
+  }
+
+  async getRelationships(): Promise<ForeignKeyInfo[]> {
+    if (!this.pool) {
+      throw new Error("Not connected to a database");
+    }
+
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query<{
+        source_table: string;
+        source_column: string;
+        target_table: string;
+        target_column: string;
+      }>(
+        `
+        SELECT
+          kcu.table_name AS source_table,
+          kcu.column_name AS source_column,
+          ccu.table_name AS target_table,
+          ccu.column_name AS target_column
+        FROM information_schema.key_column_usage kcu
+        JOIN information_schema.referential_constraints rc
+          ON kcu.constraint_name = rc.constraint_name
+        JOIN information_schema.key_column_usage ccu
+          ON ccu.constraint_name = rc.unique_constraint_name
+          AND ccu.ordinal_position = kcu.ordinal_position
+        WHERE kcu.table_schema = 'public'
+          AND ccu.table_schema = 'public'
+          AND kcu.column_name IS NOT NULL
+          AND ccu.column_name IS NOT NULL
+        ORDER BY kcu.table_name, kcu.column_name
+        `,
+      );
+
+      return result.rows.map((row) => ({
+        sourceTable: row.source_table,
+        sourceColumn: row.source_column,
+        targetTable: row.target_table,
+        targetColumn: row.target_column,
+      }));
     } finally {
       client.release();
     }

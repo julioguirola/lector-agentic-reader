@@ -12,7 +12,7 @@ import OpenAI from "openai";
 import { logger } from "@/lib/logger";
 import { and, desc, eq } from "drizzle-orm";
 
-const MAX_ITERATIONS = 10;
+const MAX_ITERATIONS = 5;
 
 // Maximum number of previous conversation turns to include as context.
 const MAX_CONTEXT_MESSAGES = 10;
@@ -232,9 +232,9 @@ export async function askDatabaseQuestion(
 
   // Use previous conversation turns as context so the agent can follow the
   // ongoing conversation (excluding the question being answered now).
-  const previousMessages = (await DataBaseMessageRepository.listMessagesByChat(
-    resolvedChatId,
-  )).slice(-MAX_CONTEXT_MESSAGES);
+  const previousMessages = (
+    await DataBaseMessageRepository.listMessagesByChat(resolvedChatId)
+  ).slice(-MAX_CONTEXT_MESSAGES);
   const historyMessages: { role: "user" | "assistant"; content: string }[] =
     previousMessages.flatMap((message) => [
       { role: "user", content: message.question },
@@ -255,11 +255,27 @@ export async function askDatabaseQuestion(
     });
 
     logger.info(
-      { databaseId, userId: session.userId, step: 1, type: "schema", message: "Inspecting database schema..." },
+      {
+        databaseId,
+        userId: session.userId,
+        step: 1,
+        type: "schema",
+        message: "Inspecting database schema...",
+      },
       "Agent cycle: inspecting schema",
     );
 
     const tables = await connection.getSchema();
+
+    // Fetch foreign key relationships dynamically so the agent knows how to join tables
+    const relationships = await connection.getRelationships();
+
+    const relationshipsDescription = relationships
+      .map(
+        (fk) =>
+          `${fk.sourceTable}.${fk.sourceColumn} → ${fk.targetTable}.${fk.targetColumn}`,
+      )
+      .join("\n");
 
     const schemaDescription = tables
       .map(
@@ -302,6 +318,7 @@ export async function askDatabaseQuestion(
     });
 
     let lastError: string | null = null;
+    let lastSql: string | null = null;
     let finalSql: string | null = null;
     let finalRows: Record<string, unknown>[] | null = null;
     let finalRowCount = 0;
@@ -336,18 +353,22 @@ STRICT RULES:
 3. Do not use transactions (BEGIN/COMMIT).
 4. Use only tables and columns from the provided schema.
 5. Prefer explicit column names over SELECT *.
-6. Add LIMIT 100 to avoid huge results.
-7. If the question cannot be answered with a SELECT query, output exactly: SELECT 'Unable to answer' AS result;
+6. Do NOT use CTEs (WITH clauses), subqueries, or nested SELECTs. Use JOINs between tables instead.
+7. Add LIMIT 100 to avoid huge results.
+8. If the question cannot be answered with a SELECT query, output exactly: SELECT 'Unable to answer' AS result;
 
 DATABASE SCHEMA:
 ${schemaDescription}
+
+TABLE RELATIONSHIPS (foreign keys):
+${relationshipsDescription || "No foreign key relationships found."}
 
 USER QUESTION:
 ${trimmedQuestion}
 `;
 
       const userPrompt: string = lastError
-        ? `The previous query failed or did not answer the question. Error: ${lastError}\n\nPlease generate a corrected read-only SELECT query.`
+        ? `The previous query failed or did not answer the question. Error: ${lastError}\n\nPrevious SQL:\n${lastSql}\n\nPlease generate a corrected read-only SELECT query.`
         : `Generate a read-only SELECT query to answer: ${trimmedQuestion}`;
 
       const completion = await openai.chat.completions.create({
@@ -363,6 +384,20 @@ ${trimmedQuestion}
       const rawSql: string =
         completion.choices[0]?.message?.content?.trim() || "";
       const sql: string = extractSqlFromText(rawSql) || rawSql.trim();
+
+      // Loop detection: same SQL as previous iteration means we are stuck.
+      if (lastSql !== null && sql === lastSql) {
+        lastError = `The model keeps generating the same failing query. Stopping to avoid useless retries. Last SQL:\n${sql}`;
+        cycles.push({
+          step: iteration * 10 + 2,
+          type: "sql",
+          message: `Attempt ${iteration}: Same SQL repeated as previous attempt. Stopping.`,
+          sql,
+        });
+        break;
+      }
+
+      lastSql = sql;
 
       logger.info(
         {
