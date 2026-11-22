@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import ResponseMarkdown from "@/components/dashboard/response-markdown";
 import { askDatabaseQuestion, getDatabaseMessages } from "@/app/dashboard/estadisticas/actions";
+import type { ChartRow } from "./chart-data";
 
 type AgentCycleStep = {
   step: number;
@@ -39,13 +40,16 @@ export function DatabaseChat({
   databaseName,
   chatId: propChatId,
   onChatChange,
+  onChartDataChange,
 }: {
   databaseId: string;
   databaseName: string;
   chatId?: string | null;
   onChatChange?: (chatId: string) => void;
+  onChartDataChange?: (rows: ChartRow[] | null, question: string) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -59,6 +63,7 @@ export function DatabaseChat({
     async function loadMessages() {
       if (!propChatId) {
         setMessages([]);
+        onChartDataChange?.(null, "");
         return;
       }
       const result = await getDatabaseMessages(propChatId);
@@ -66,17 +71,32 @@ export function DatabaseChat({
         setError(result.error);
         return;
       }
-      setMessages(
-        (result.messages || []).map((msg) => ({
-          id: msg.id,
-          question: msg.question,
-          answer: msg.answer,
-          cycles: msg.cycles || [],
-          sql: msg.sql,
-          rows: msg.rows,
-          rowCount: msg.rowCount,
-          pending: false,
+      const loadedMessages = (result.messages || []).map((msg) => ({
+        id: msg.id,
+        question: msg.question,
+        answer: msg.answer,
+        cycles: (msg.cycles || []).map((cycle) => ({
+          ...cycle,
+          rows: Array.isArray(cycle.rows)
+            ? (cycle.rows as Record<string, unknown>[])
+            : undefined,
         })),
+        sql: msg.sql,
+        rows: Array.isArray(msg.rows)
+          ? (msg.rows as Record<string, unknown>[])
+          : undefined,
+        rowCount: msg.rowCount,
+        pending: false,
+      }));
+      setMessages(loadedMessages);
+
+      const latestWithRows = [...loadedMessages]
+        .reverse()
+        .find((message) => message.rows?.length);
+      setSelectedMessageId(latestWithRows?.id ?? null);
+      onChartDataChange?.(
+        latestWithRows?.rows ?? null,
+        latestWithRows?.question ?? "",
       );
     }
     loadMessages();
@@ -118,18 +138,27 @@ export function DatabaseChat({
         onChatChange?.(result.chatId);
       }
 
+      onChartDataChange?.(
+        Array.isArray(result.rows)
+          ? (result.rows as Record<string, unknown>[])
+          : null,
+        text,
+      );
+
       setMessages((current) =>
         current.map((message) =>
           message.id === optimisticMessage.id
             ? {
                 ...message,
                 ...result,
+                id: result.messageId ?? message.id,
                 pending: false,
                 question: message.question,
               }
             : message,
         ),
       );
+      setSelectedMessageId(result.messageId ?? optimisticMessage.id);
     });
   }
 
@@ -138,6 +167,11 @@ export function DatabaseChat({
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
     }
+  }
+
+  function handleSelectMessage(message: ChatMessage) {
+    setSelectedMessageId(message.id);
+    onChartDataChange?.(message.rows ?? null, message.question);
   }
 
   return (
@@ -164,7 +198,15 @@ export function DatabaseChat({
               </div>
             ) : (
               messages.map((message) => (
-                <div key={message.id} className="space-y-2">
+                <div
+                  key={message.id}
+                  onClick={() => handleSelectMessage(message)}
+                  className={`space-y-2 p-2 rounded-lg cursor-pointer transition-colors duration-150 ${
+                    selectedMessageId === message.id
+                      ? "bg-muted/50 border border-primary/50"
+                      : "hover:bg-muted/30"
+                  }`}
+                >
                   <div className="flex justify-end">
                     <div className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 rounded-lg bg-primary text-primary-foreground">
                       {message.question}

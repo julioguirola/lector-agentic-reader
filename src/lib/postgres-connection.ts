@@ -8,7 +8,12 @@ export interface ColumnInfo {
   tableName: string;
   columnName: string;
   dataType: string;
+  udtName: string;
   isNullable: boolean;
+  isPrimaryKey: boolean;
+  characterMaximumLength: number | null;
+  numericPrecision: number | null;
+  numericScale: number | null;
 }
 
 export interface TableInfo {
@@ -69,17 +74,37 @@ export class PostgresConnection {
         table_name: string;
         column_name: string;
         data_type: string;
+        udt_name: string;
         is_nullable: string;
+        is_primary_key: boolean;
+        character_maximum_length: number | null;
+        numeric_precision: number | null;
+        numeric_scale: number | null;
       }>(
         `
         SELECT
-          table_name,
-          column_name,
-          data_type,
-          is_nullable
-        FROM information_schema.columns
-        WHERE table_schema = 'public'
-        ORDER BY table_name, ordinal_position
+          c.table_name,
+          c.column_name,
+          c.data_type,
+          c.udt_name,
+          c.is_nullable,
+          c.character_maximum_length,
+          c.numeric_precision,
+          c.numeric_scale,
+          EXISTS (
+            SELECT 1
+            FROM information_schema.table_constraints tc
+            JOIN information_schema.key_column_usage kcu
+              ON tc.constraint_name = kcu.constraint_name
+             AND tc.table_schema = kcu.table_schema
+            WHERE tc.table_schema = c.table_schema
+              AND tc.table_name = c.table_name
+              AND tc.constraint_type = 'PRIMARY KEY'
+              AND kcu.column_name = c.column_name
+          ) AS is_primary_key
+        FROM information_schema.columns c
+        WHERE c.table_schema = 'public'
+        ORDER BY c.table_name, c.ordinal_position
         `,
       );
 
@@ -95,7 +120,12 @@ export class PostgresConnection {
           tableName: row.table_name,
           columnName: row.column_name,
           dataType: row.data_type,
+          udtName: row.udt_name,
           isNullable: row.is_nullable === "YES",
+          isPrimaryKey: row.is_primary_key,
+          characterMaximumLength: row.character_maximum_length,
+          numericPrecision: row.numeric_precision,
+          numericScale: row.numeric_scale,
         });
       }
 

@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -21,6 +22,7 @@ export const dataBasesMessagesSteps = pgTable(
     stepType: varchar("step_type").notNull(),
     message: text("message").notNull(),
     sql: text("sql"),
+    rows: jsonb("rows"),
     rowCount: integer("row_count"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },

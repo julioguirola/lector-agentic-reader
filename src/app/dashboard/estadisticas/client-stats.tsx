@@ -13,6 +13,7 @@ import { LineChartDemo } from "@/components/dashboard/estadisticas/line-chart";
 import { PieChartDemo } from "@/components/dashboard/estadisticas/pie-chart";
 import { DatabaseManager } from "@/components/dashboard/estadisticas/database-manager";
 import { DatabaseChat } from "@/components/dashboard/estadisticas/database-chat";
+import { getChartData, type ChartRow } from "@/components/dashboard/estadisticas/chart-data";
 
 export function EstadisticasClient() {
   const [selectedDatabaseId, setSelectedDatabaseId] =
@@ -20,6 +21,12 @@ export function EstadisticasClient() {
   const [selectedDatabaseName, setSelectedDatabaseName] =
     React.useState<string | null>(null);
   const [chatId, setChatId] = React.useState<string | null>(null);
+  const [chartRows, setChartRows] = React.useState<ChartRow[] | null>(null);
+  const [chartQuestion, setChartQuestion] = React.useState("");
+  const chartData = React.useMemo(
+    () => getChartData(chartRows ?? undefined, chartQuestion),
+    [chartRows, chartQuestion],
+  );
 
   return (
     <div className="space-y-8">
@@ -51,6 +58,8 @@ export function EstadisticasClient() {
                 setSelectedDatabaseId(databaseId);
                 setSelectedDatabaseName(databaseName);
                 setChatId(chatId);
+                setChartRows(null);
+                setChartQuestion("");
               }}
             />
           </Suspense>
@@ -63,6 +72,10 @@ export function EstadisticasClient() {
               databaseName={selectedDatabaseName ?? "Database"}
               chatId={chatId}
               onChatChange={setChatId}
+              onChartDataChange={(rows, question) => {
+                setChartRows(rows);
+                setChartQuestion(question);
+              }}
             />
           ) : (
             <DatabaseChatPlaceholder />
@@ -70,36 +83,38 @@ export function EstadisticasClient() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {chartData && (
+        <section className="mb-6">
+          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+            {chartData.title}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {chartData.yLabel} by {chartData.xLabel}
+          </p>
+        </section>
+      )}
+
+      <div className="grid gap-6">
         <Card className="h-full">
-          <CardHeader className="pb-2">
-            <CardTitle>Documents by type</CardTitle>
-          </CardHeader>
           <CardContent>
-            <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-              <PieChartDemo />
+            <Suspense fallback={<Skeleton className="h-80 w-full" />}>
+              <BarChartDemo data={chartData} />
             </Suspense>
           </CardContent>
         </Card>
 
         <Card className="h-full">
-          <CardHeader className="pb-2">
-            <CardTitle>Uploads per month</CardTitle>
-          </CardHeader>
           <CardContent>
-            <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-              <BarChartDemo />
+            <Suspense fallback={<Skeleton className="h-80 w-full" />}>
+              <LineChartDemo data={chartData} />
             </Suspense>
           </CardContent>
         </Card>
 
         <Card className="h-full">
-          <CardHeader className="pb-2">
-            <CardTitle>Daily visits</CardTitle>
-          </CardHeader>
           <CardContent>
-            <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-              <LineChartDemo />
+            <Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
+              <PieChartDemo data={chartData} />
             </Suspense>
           </CardContent>
         </Card>

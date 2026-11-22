@@ -19,6 +19,7 @@ export type DbMessageStep = {
   stepType: string;
   message: string;
   sql: string | null;
+  rows: unknown | null;
   rowCount: number | null;
   createdAt: Date;
 };
@@ -87,6 +88,7 @@ export class DataBaseMessageRepository {
     stepType: string;
     message: string;
     sql?: string | null;
+    rows?: Record<string, unknown>[] | null;
     rowCount?: number | null;
   }) {
     const [row] = await db
@@ -97,6 +99,7 @@ export class DataBaseMessageRepository {
         stepType: step.stepType,
         message: step.message,
         sql: step.sql ?? null,
+        rows: step.rows ?? null,
         rowCount: step.rowCount ?? null,
       })
       .returning({
@@ -105,6 +108,7 @@ export class DataBaseMessageRepository {
         stepType: dataBasesMessagesSteps.stepType,
         message: dataBasesMessagesSteps.message,
         sql: dataBasesMessagesSteps.sql,
+        rows: dataBasesMessagesSteps.rows,
         rowCount: dataBasesMessagesSteps.rowCount,
         createdAt: dataBasesMessagesSteps.createdAt,
       });
@@ -134,6 +138,7 @@ export class DataBaseMessageRepository {
         stepType: dataBasesMessagesSteps.stepType,
         message: dataBasesMessagesSteps.message,
         sql: dataBasesMessagesSteps.sql,
+        rows: dataBasesMessagesSteps.rows,
         rowCount: dataBasesMessagesSteps.rowCount,
         createdAt: dataBasesMessagesSteps.createdAt,
       })

@@ -1,45 +1,68 @@
 "use client";
 
 import { Line, LineChart, CartesianGrid, XAxis, YAxis } from "recharts";
-
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import type { ChartData } from "./chart-data";
 
-const lineData = [
-  { date: "Oct 21", visits: 300 },
-  { date: "Oct 22", visits: 420 },
-  { date: "Oct 23", visits: 380 },
-  { date: "Oct 24", visits: 510 },
-  { date: "Oct 25", visits: 460 },
-  { date: "Oct 26", visits: 590 },
-  { date: "Oct 27", visits: 540 },
-  { date: "Oct 28", visits: 680 },
-  { date: "Oct 29", visits: 620 },
-  { date: "Oct 30", visits: 750 },
-];
+export function LineChartDemo({ data }: { data: ChartData | null }) {
+  if (!data) {
+    return (
+      <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+        No line chart data available.
+      </div>
+    );
+  }
 
-const chartConfig = {
-  visits: { label: "Visits", color: "var(--chart-2)" },
-} satisfies ChartConfig;
+  const chartConfig = {
+    [data.yKey]: { label: data.yLabel, color: "var(--chart-2)" },
+  } satisfies ChartConfig;
 
-export function LineChartDemo() {
+  const yMax = Math.max(
+    0,
+    ...data.rows.map(
+      (row) => Number((row as Record<string, unknown>)[data.yKey]) || 0,
+    ),
+  );
+  const yDomain = yMax > 0 ? [0, yMax * 1.5] : undefined;
+
   return (
-    <ChartContainer config={chartConfig} className="w-full h-[320px]">
-      <LineChart data={lineData}>
-        <CartesianGrid vertical={true} horizontal={false} />
-        <XAxis dataKey="date" tickLine={false} axisLine={false} />
-        <YAxis tickLine={false} axisLine={false} width={40} />
+    <ChartContainer config={chartConfig} className="min-h-72 w-full">
+      <LineChart data={data.rows} margin={{ bottom: 56 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey={data.xKey}
+          tickLine={false}
+          axisLine={false}
+          tickMargin={6}
+          interval={0}
+          minTickGap={0}
+          tick={{ fontSize: 9, angle: -45, textAnchor: "end" }}
+          tickFormatter={(value) =>
+            String(value).startsWith("1") && !String(value).includes(".")
+              ? new Date(Number(value)).getUTCFullYear().toString()
+              : String(value)
+          }
+        />
+        <YAxis
+          tickLine={false}
+          axisLine={false}
+          width={80}
+          domain={yDomain}
+          tickFormatter={(value) => Number(value).toLocaleString()}
+          label={{ value: data.yLabel, angle: -90, position: "insideLeft" }}
+        />
         <ChartTooltip content={<ChartTooltipContent />} />
         <Line
           type="monotone"
-          dataKey="visits"
-          stroke="var(--color-visits)"
+          dataKey={data.yKey}
+          stroke="var(--chart-2)"
           strokeWidth={2}
-          dot={false}
+          dot
         />
       </LineChart>
     </ChartContainer>

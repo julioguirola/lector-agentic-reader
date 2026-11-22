@@ -1,0 +1,1 @@
+ALTER TABLE "data_bases_messages_steps" ADD COLUMN "rows" jsonb;

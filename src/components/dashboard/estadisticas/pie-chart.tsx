@@ -1,57 +1,87 @@
 "use client";
 
+import { useMemo } from "react";
 import { Pie, PieChart } from "recharts";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import type { ChartData } from "./chart-data";
 
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart";
+export function PieChartDemo({ data }: { data: ChartData | null }) {
+  if (!data) {
+    return <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">No pie chart data available.</div>;
+  }
 
-const pieData = [
-  { name: "PDF", value: 45, fill: "var(--chart-1)" },
-  { name: "DOCX", value: 30, fill: "var(--chart-2)" },
-  { name: "TXT", value: 15, fill: "var(--chart-3)" },
-  { name: "Markdown", value: 10, fill: "var(--chart-4)" },
-];
+  const pieData = useMemo(
+    () =>
+      data.rows.map((row, index) => ({
+        name: String(row[data.xKey]),
+        value: Number(row[data.yKey]),
+        fill: `var(--chart-${(index % 5) + 1})`,
+      })),
+    [data.rows, data.xKey, data.yKey],
+  );
 
-const chartConfig = {
-  pdf: { label: "PDF", color: "var(--chart-1)" },
-  docx: { label: "DOCX", color: "var(--chart-2)" },
-  txt: { label: "TXT", color: "var(--chart-3)" },
-  markdown: { label: "Markdown", color: "var(--chart-4)" },
-} satisfies ChartConfig;
+  const total = useMemo(
+    () => pieData.reduce((sum, item) => sum + item.value, 0),
+    [pieData],
+  );
 
-export function PieChartDemo() {
-  const total = pieData.reduce((acc, item) => acc + item.value, 0);
+  const chartConfig = useMemo(
+    () =>
+      pieData.reduce((config, item) => {
+        config[item.name] = { label: item.name, color: item.fill };
+        return config;
+      }, {} as ChartConfig),
+    [pieData],
+  );
+
+  const tooltipContent = useMemo(
+    () => (
+      <ChartTooltipContent
+        labelKey="value"
+        formatter={(value) =>
+          `${(((typeof value === "number" ? value : 0) / total) * 100).toFixed(1)}%`
+        }
+      />
+    ),
+    [total],
+  );
 
   return (
-    <ChartContainer config={chartConfig} className="w-full h-[320px]">
-      <PieChart>
-        <Pie
-          dataKey="value"
-          nameKey="name"
-          data={pieData}
-          cx="50%"
-          cy="50%"
-          innerRadius={60}
-          outerRadius={80}
-          fill="#8884d8"
-          label
-        />
-        <ChartTooltip
-          content={
-            <ChartTooltipContent
-              labelKey="value"
-              formatter={(value) => {
-                const num = typeof value === "number" ? value : 0;
-                return `${((num / total) * 100).toFixed(1)}%`;
-              }}
+    <div className="flex w-full items-center justify-center gap-8">
+      <div className="flex items-center justify-center">
+        <ChartContainer config={chartConfig} className="min-h-[420px] w-full max-w-[360px]">
+          <PieChart>
+            <Pie
+              dataKey="value"
+              nameKey="name"
+              data={pieData}
+              cx="50%"
+              cy="50%"
+              innerRadius={70}
+              outerRadius={100}
             />
-          }
-        />
-      </PieChart>
-    </ChartContainer>
+            <ChartTooltip content={tooltipContent} />
+          </PieChart>
+        </ChartContainer>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {pieData.map((item) => (
+          <div
+            key={item.name}
+            className="flex items-center gap-2 text-sm"
+          >
+            <div
+              className="h-2 w-2 shrink-0 rounded-xs"
+              style={{ backgroundColor: item.fill }}
+            />
+            <span className="text-foreground">{item.name}</span>
+            <span className="text-muted-foreground tabular-nums">
+              ({item.value.toLocaleString()})
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

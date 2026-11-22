@@ -125,7 +125,7 @@ export async function getDatabaseMessages(chatId: string) {
           | "answer",
         message: step.message,
         sql: step.sql ?? undefined,
-        rows: step.rowCount != null ? [{ count: step.rowCount }] : [],
+        rows: step.rows ?? [],
         rowCount: step.rowCount ?? undefined,
       }));
 
@@ -283,8 +283,21 @@ export async function askDatabaseQuestion(
           `Table: ${table.tableName}\n` +
           table.columns
             .map(
-              (col) =>
-                `  - ${col.columnName} (${col.dataType}${col.isNullable ? " NULL" : " NOT NULL"})`,
+              (col) => {
+                const exactType = col.udtName && col.udtName !== col.dataType
+                  ? `${col.dataType} (PostgreSQL: ${col.udtName})`
+                  : col.dataType;
+                const size = col.characterMaximumLength
+                  ? `, length ${col.characterMaximumLength}`
+                  : col.numericPrecision != null
+                    ? `, precision ${col.numericPrecision}${col.numericScale != null ? `, scale ${col.numericScale}` : ""}`
+                    : "";
+                const constraints = [
+                  col.isNullable ? "NULL" : "NOT NULL",
+                  col.isPrimaryKey ? "PRIMARY KEY" : null,
+                ].filter(Boolean).join(", ");
+                return `  - ${col.columnName} (${exactType}${size ? size : ""}, ${constraints})`;
+              },
             )
             .join("\n"),
       )
@@ -319,6 +332,7 @@ export async function askDatabaseQuestion(
 
     let lastError: string | null = null;
     let lastSql: string | null = null;
+    let lastErrorCode: string | null = null;
     let finalSql: string | null = null;
     let finalRows: Record<string, unknown>[] | null = null;
     let finalRowCount = 0;
@@ -352,10 +366,16 @@ STRICT RULES:
 2. Only SELECT queries are allowed. No INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, etc.
 3. Do not use transactions (BEGIN/COMMIT).
 4. Use only tables and columns from the provided schema.
+   Respect exact PostgreSQL types: use date/time columns for temporal functions, numeric types for arithmetic and UUID/enum values exactly as declared.
 5. Prefer explicit column names over SELECT *.
-6. Do NOT use CTEs (WITH clauses), subqueries, or nested SELECTs. Use JOINs between tables instead.
+6. Do NOT use CTEs (WITH clauses), subqueries, or nested SELECTs unless needed to reference a derived column alias in GROUP BY or ORDER BY. Use JOINs between tables instead.
 7. Add LIMIT 100 to avoid huge results.
-8. If the question cannot be answered with a SELECT query, output exactly: SELECT 'Unable to answer' AS result;
+8. Whenever possible, return at most two result columns: a dimension/category/time column (X) and a numeric measure column (Y). Use readable aliases and an appropriate GROUP BY/ORDER BY.
+9. Prefer time columns for the X axis when the question involves trends, periods, dates, months, years, or history. Return the time value and a numeric aggregate as exactly two columns.
+10. Use count, sum, avg, or another numeric measure for the Y axis whenever the question asks for quantities or rankings.
+11. PostgreSQL does NOT allow SELECT aliases in GROUP BY or ORDER BY. Repeat the full expression in GROUP BY and ORDER BY, or use positional references like GROUP BY 1.
+12. In queries with GROUP BY, ORDER BY can only reference grouped columns or aggregate expressions, not arbitrary columns.
+13. If the question cannot be answered with a SELECT query, output exactly: SELECT 'Unable to answer' AS result;
 
 DATABASE SCHEMA:
 ${schemaDescription}
@@ -638,6 +658,7 @@ ${trimmedQuestion}
               stepType: cycle.type,
               message: cycle.message,
               sql: cycle.sql ?? null,
+              rows: cycle.rows ?? null,
               rowCount: cycle.rowCount ?? null,
             });
           }
@@ -663,7 +684,24 @@ ${trimmedQuestion}
           rowCount,
         });
       } catch (error) {
+        const pgError = error as { code?: string; message?: string } | undefined;
+        const errorCode = pgError?.code ?? null;
         lastError = error instanceof Error ? error.message : String(error);
+
+        // Loop detection: same database error code on different SQLs means we
+        // are stuck (e.g. GROUP BY alias not supported, ungrouped column).
+        if (lastErrorCode !== null && errorCode === lastErrorCode) {
+          lastError = `The model keeps failing with the same database error (${errorCode}). Stopping to avoid useless retries. Last error: ${lastError}`;
+          cycles.push({
+            step: iteration * 10 + 4,
+            type: "execute",
+            message: `Attempt ${iteration}: Same database error (${errorCode}) repeated on a different query. Stopping.`,
+            sql,
+          });
+          break;
+        }
+        lastErrorCode = errorCode;
+
         cycles.push({
           step: iteration * 10 + 4,
           type: "execute",
@@ -694,7 +732,9 @@ ${trimmedQuestion}
 
     return {
       error: `Could not obtain a satisfactory answer.`,
-      answer: `I was unable to generate a query that answers your question.`,
+      answer: lastError
+        ? `I was unable to generate a query that answers your question. Last database error: ${lastError}`
+        : `I was unable to generate a query that answers your question.`,
       sql: finalSql ?? undefined,
       rows: finalRows ?? undefined,
       rowCount: finalRowCount,

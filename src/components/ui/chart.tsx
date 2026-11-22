@@ -277,9 +277,11 @@ function ChartLegendContent({
   payload,
   verticalAlign = "bottom",
   nameKey,
+  showValue = false,
 }: React.ComponentProps<"div"> & {
   hideIcon?: boolean;
   nameKey?: string;
+  showValue?: boolean;
 } & RechartsPrimitive.DefaultLegendContentProps) {
   const { config } = useChart();
 
@@ -319,6 +321,11 @@ function ChartLegendContent({
                 />
               )}
               {itemConfig?.label}
+              {showValue && typeof (item.payload as Record<string, unknown> | undefined)?.value === "number" ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {" (" + Number((item.payload as Record<string, unknown>).value).toLocaleString() + ")"}
+                </span>
+              ) : null}
             </div>
           );
         })}
