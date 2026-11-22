@@ -67,7 +67,8 @@ export default function DocumentUploadForm() {
         <CardTitle>Upload document</CardTitle>
         <CardDescription>
           Only accepted: .doc, .docx, .odt, .xls, .xlsx, .ods, .pptx, .odp,
-          .pdf, .txt and .md.
+          .pdf, .txt, .md and images (.jpg, .jpeg, .png, .webp, .gif, .bmp).
+Images are described in detail by an AI model before being indexed.
         </CardDescription>
       </CardHeader>
       <CardContent>

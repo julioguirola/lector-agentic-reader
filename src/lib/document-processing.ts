@@ -2,6 +2,7 @@ import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { parseOffice } from "officeparser";
 import WordExtractor from "word-extractor";
 import * as XLSX from "xlsx";
+import OpenAI from "openai";
 
 import { DocumentRepository } from "@/db/documents";
 import { ALLOWED_EXTENSIONS, MIME_TYPES, extensionOf } from "@/lib/mime-types";
@@ -21,6 +22,70 @@ type OfficeFileType =
   | "ods"
   | "pdf"
   | "md";
+
+// File extensions that are images and must be described by a vision model
+// before being chunked and embedded like any other document.
+export const IMAGE_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "bmp",
+]);
+
+// Prompt designed to obtain an exhaustive, meticulous description of everything
+// visible in the image, so the resulting text can be indexed and retrieved.
+const IMAGE_DESCRIPTION_PROMPT = `You are an expert visual analyst. Analyze the provided image and produce a comprehensive, exhaustive, meticulous text description of everything visible in it. Do not omit anything.
+
+Cover, at a minimum:
+- The overall scene, subject, and purpose of the image.
+- Every object, person, animal, and element present, including their colors, shapes, sizes, positions, textures, materials, and condition.
+- All text, writing, signs, labels, captions, numbers, and logos visible in the image; transcribe them exactly as they appear.
+- The layout, composition, background, foreground, and spatial relationships between elements.
+- Lighting, colors, atmosphere, style, and perspective.
+- Any charts, diagrams, tables, maps, forms, schematics, or technical drawings: describe their content, structure, and any data or text they contain in full detail.
+- Fine details, small elements, patterns, and anything else visible, however minor.
+
+Write in English. Be exhaustive and detailed. The description will be used to index this image in a knowledge base, so it must be self-contained and information-dense.`;
+
+/**
+ * Sends the image to a vision model and returns an extremely detailed text
+ * description of its contents.
+ */
+async function describeImage(buffer: Buffer, mimeType: string): Promise<string> {
+  const base64 = buffer.toString("base64");
+  const openai = new OpenAI({
+    baseURL: process.env.NVIDIA_BASE_URL,
+    apiKey: process.env.NVIDIA_API_KEY,
+  });
+
+  const completion = await openai.chat.completions.create({
+    model: process.env.VISION_MODEL ?? process.env.PRIMARY_MODEL!,
+    temperature: 0.2,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: IMAGE_DESCRIPTION_PROMPT },
+          {
+            type: "image_url",
+            image_url: { url: `data:${mimeType};base64,${base64}` },
+          },
+        ],
+      },
+    ],
+  });
+
+  if (!("choices" in completion)) {
+    throw new Error("Unexpected response from vision model");
+  }
+  const text = completion.choices[0]?.message?.content?.trim();
+  if (!text) {
+    throw new Error("No se pudo generar una descripción de la imagen");
+  }
+  return text;
+}
 
 async function extractText(buffer: Buffer, extension: string): Promise<string> {
   switch (extension) {
@@ -77,14 +142,30 @@ export async function processAndStoreDocument(
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
-  logger.info(
-    { fileName: file.name, extension, mimeType, size: buffer.length },
-    "extracting text from document",
-  );
+  let text: string;
 
-  const text = await extractText(buffer, extension);
+  if (IMAGE_EXTENSIONS.has(extension)) {
+    logger.info(
+      { fileName: file.name, extension, mimeType, size: buffer.length },
+      "generating detailed description from image",
+    );
+    // If the description cannot be generated, no document row is created so
+    // nothing is left in the database. The user can re-upload the image to
+    // retry.
+    text = await describeImage(buffer, mimeType);
+  } else {
+    logger.info(
+      { fileName: file.name, extension, mimeType, size: buffer.length },
+      "extracting text from document",
+    );
+    text = await extractText(buffer, extension);
+    if (!text || !text.trim()) {
+      throw new Error("No se pudo extraer texto del archivo");
+    }
+  }
+
   if (!text || !text.trim()) {
-    throw new Error("No se pudo extraer texto del archivo");
+    throw new Error("No se pudo obtener texto del archivo");
   }
 
   const parts = await textSplitter.splitText(text);

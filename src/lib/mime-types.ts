@@ -17,6 +17,14 @@ export const MIME_TYPES = {
   pdf: "application/pdf",
   txt: "text/plain",
   md: "text/markdown",
+
+  // Images
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  bmp: "image/bmp",
 } as const;
 
 export type SupportedDocumentExtension = keyof typeof MIME_TYPES;
