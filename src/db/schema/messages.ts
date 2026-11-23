@@ -1,5 +1,7 @@
 import {
   index,
+  integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -17,6 +19,12 @@ export const messages = pgTable(
       .references(() => chats.id, { onDelete: "cascade" }),
     question: text("question").notNull(),
     answer: text("answer").notNull(),
+    chartData: jsonb("chart_data"),
+    tableData: jsonb("table_data"),
+    sql: text("sql"),
+    rows: jsonb("rows"),
+    rowCount: integer("row_count"),
+    source: text("source"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

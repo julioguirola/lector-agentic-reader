@@ -35,6 +35,12 @@ export type ChatMessageWithChunks = {
   question: string;
   answer: string;
   createdAt: Date;
+  chartData: Record<string, unknown> | undefined;
+  tableData: Record<string, unknown>[] | undefined;
+  sql: string | undefined;
+  rows: Record<string, unknown>[] | undefined;
+  rowCount: number | undefined;
+  source: string | undefined;
   chunks: ChunkReference[];
 };
 
@@ -82,6 +88,12 @@ export class ChatRepository {
         question: messages.question,
         answer: messages.answer,
         createdAt: messages.createdAt,
+        chartData: messages.chartData,
+        tableData: messages.tableData,
+        sql: messages.sql,
+        rows: messages.rows,
+        rowCount: messages.rowCount,
+        source: messages.source,
         chunkId: messageChunks.chunkId,
         chunkDocumentId: chunks.id,
         documentName: documents.nombre,
@@ -105,6 +117,12 @@ export class ChatRepository {
           question: row.question,
           answer: row.answer,
           createdAt: row.createdAt,
+          chartData: row.chartData as Record<string, unknown> | undefined,
+          tableData: row.tableData as Record<string, unknown>[] | undefined,
+          sql: row.sql ?? undefined,
+          rows: row.rows as Record<string, unknown>[] | undefined,
+          rowCount: row.rowCount ?? undefined,
+          source: row.source ?? undefined,
           chunks: [],
         };
         byMessage.set(row.id, message);
@@ -129,15 +147,39 @@ export class ChatRepository {
     question: string,
     answer: string,
     chunks: ChunkReference[],
+    structuredData?: {
+      chartData?: Record<string, unknown> | null;
+      tableData?: Record<string, unknown>[] | null;
+      sql?: string | null;
+      rows?: Record<string, unknown>[] | null;
+      rowCount?: number | null;
+      source?: string | null;
+    },
   ) {
     const [message] = await db
       .insert(messages)
-      .values({ chatId, question, answer })
+      .values({
+        chatId,
+        question,
+        answer,
+        chartData: structuredData?.chartData ?? null,
+        tableData: structuredData?.tableData ?? null,
+        sql: structuredData?.sql ?? null,
+        rows: structuredData?.rows ?? null,
+        rowCount: structuredData?.rowCount ?? null,
+        source: structuredData?.source ?? null,
+      })
       .returning({
         id: messages.id,
         question: messages.question,
         answer: messages.answer,
         createdAt: messages.createdAt,
+        chartData: messages.chartData,
+        tableData: messages.tableData,
+        sql: messages.sql,
+        rows: messages.rows,
+        rowCount: messages.rowCount,
+        source: messages.source,
       });
 
     if (chunks.length) {
@@ -160,6 +202,12 @@ export class ChatRepository {
       question: message.question,
       answer: message.answer,
       createdAt: message.createdAt,
+      chartData: message.chartData as Record<string, unknown> | null,
+      tableData: message.tableData as Record<string, unknown>[] | null,
+      sql: message.sql,
+      rows: message.rows as Record<string, unknown>[] | null,
+      rowCount: message.rowCount,
+      source: message.source,
       chunks,
     };
   }

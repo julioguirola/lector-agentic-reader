@@ -47,7 +47,7 @@ import type { ChartData } from "@/components/dashboard/estadisticas/chart-data";
 
 type ChartDataPayload = ChartData;
 
-type ChatMessage = {
+export type ChatMessage = {
   id: string;
   question: string;
   answer: string;
@@ -279,7 +279,7 @@ export default function ChatWorkspace({
           return;
         }
         setActiveChatId(chatId);
-        setMessages(result.messages);
+        setMessages(result.messages as ChatMessage[]);
         setSelectedMessageId(
           result.messages.length > 0 ? result.messages[0].id : null,
         );
@@ -377,7 +377,7 @@ export default function ChatWorkspace({
   const selectedMessage = messages.find((m) => m.id === selectedMessageId);
 
   return (
-    <div className="grid min-h-[600px] gap-4 overflow-y-auto lg:grid-cols-[240px_1fr] lg:grid-rows-[auto_minmax(0,1fr)]">
+    <div className="grid min-h-[600px] gap-4 overflow-y-auto lg:grid-cols-[240px_1fr] lg:grid-rows-[1fr_minmax(0,1fr)]">
       <Card className="h-fit lg:row-span-2">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3">
           <CardTitle>Chats</CardTitle>

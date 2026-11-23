@@ -98,6 +98,11 @@ export async function sendChatMessage(chatId: string | null, question: string) {
       trimmedQuestion,
       NO_SOURCES_ANSWER,
       [],
+      {
+        chartData: undefined,
+        tableData: undefined,
+        source: "none",
+      },
     );
 
     revalidatePath("/dashboard");
@@ -386,6 +391,14 @@ ${trimmedQuestion}
     trimmedQuestion,
     response.answer,
     chunks,
+    {
+      chartData: response.chartData,
+      tableData: response.tableData,
+      sql: response.sql,
+      rows: response.rows,
+      rowCount: response.rowCount,
+      source: response.source,
+    },
   );
 
   revalidatePath("/dashboard");

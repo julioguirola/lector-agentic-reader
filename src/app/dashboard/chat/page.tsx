@@ -2,7 +2,7 @@ import { ChatRepository } from "@/db/chats";
 import { getSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 
-import ChatWorkspace from "@/components/dashboard/chat-workspace";
+import ChatWorkspace, { type ChatMessage } from "@/components/dashboard/chat-workspace";
 
 export const instant = false;
 
@@ -13,7 +13,7 @@ export default async function ChatPage() {
   const chats = await ChatRepository.listByUser(session.userId);
   const initialChat = chats[0] ?? null;
   const initialMessages = initialChat
-    ? await ChatRepository.listMessages(initialChat.id)
+    ? (await ChatRepository.listMessages(initialChat.id)) as ChatMessage[]
     : [];
 
   return (
