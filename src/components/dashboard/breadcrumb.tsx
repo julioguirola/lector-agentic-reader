@@ -20,6 +20,7 @@ export default function DashboardBreadcrumb() {
     "/dashboard": "Home",
     "/dashboard/documentos": "Documents",
     "/dashboard/chat": "Chat",
+    "/dashboard/settings": "Settings",
   };
 
   const items: { label: string; href: string; isLast: boolean }[] =

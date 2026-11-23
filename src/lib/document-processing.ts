@@ -7,6 +7,7 @@ import OpenAI from "openai";
 import { DocumentRepository } from "@/db/documents";
 import { ALLOWED_EXTENSIONS, MIME_TYPES, extensionOf } from "@/lib/mime-types";
 import { logger } from "@/lib/logger";
+import { embed } from "@/lib/embedder";
 
 const textSplitter = new RecursiveCharacterTextSplitter({
   chunkSize: 1000,
@@ -48,6 +49,23 @@ Cover, at a minimum:
 - Fine details, small elements, patterns, and anything else visible, however minor.
 
 Write in English. Be exhaustive and detailed. The description will be used to index this image in a knowledge base, so it must be self-contained and information-dense.`;
+
+// Prompt to generate a super detailed description of an entire document's content.
+const DOCUMENT_DESCRIPTION_PROMPT = `You are an expert document analyst. You are given the full extracted text of a document. Produce a super detailed, exhaustive description of the entire document content. 
+
+Your description must:
+- Summarize the document's purpose, topic, and main themes.
+- Cover every section, chapter, or part of the document in detail.
+- Mention all key entities: people, companies, products, dates, numbers, amounts, percentages, and any other important data.
+- Describe all tables, lists, and structured data present in the document, including their content.
+- Include any conclusions, recommendations, or actionable items.
+- Be self-contained and information-dense, so it can be used for semantic search and retrieval.
+
+Write in English. Be exhaustive and meticulous. Do not omit any important information from the source text.
+
+Here is the document content:
+
+{DOCUMENT_CONTENT}`;
 
 /**
  * Sends the image to a vision model and returns an extremely detailed text
@@ -120,6 +138,37 @@ async function extractText(buffer: Buffer, extension: string): Promise<string> {
   }
 }
 
+/**
+ * Generates a super detailed description of the full document text using an AI
+ * model. The description is then split into chunks for embedding.
+ */
+async function generateDetailedDescription(fullText: string): Promise<string> {
+  const openai = new OpenAI({
+    baseURL: process.env.NVIDIA_BASE_URL,
+    apiKey: process.env.NVIDIA_API_KEY,
+  });
+
+  const prompt = DOCUMENT_DESCRIPTION_PROMPT.replace(
+    "{DOCUMENT_CONTENT}",
+    fullText,
+  );
+
+  const completion = await openai.chat.completions.create({
+    model: process.env.PRIMARY_MODEL!,
+    temperature: 0.2,
+    messages: [
+      { role: "user", content: prompt },
+    ],
+  });
+
+  const description =
+    completion.choices[0]?.message?.content?.trim() || "";
+  if (!description) {
+    throw new Error("Could not generate document description");
+  }
+  return description;
+}
+
 export interface ProcessDocumentResult {
   success: boolean;
   documentId: string;
@@ -142,47 +191,67 @@ export async function processAndStoreDocument(
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
-  let text: string;
+  let fullText: string;
 
   if (IMAGE_EXTENSIONS.has(extension)) {
     logger.info(
       { fileName: file.name, extension, mimeType, size: buffer.length },
       "generating detailed description from image",
     );
-    // If the description cannot be generated, no document row is created so
-    // nothing is left in the database. The user can re-upload the image to
-    // retry.
-    text = await describeImage(buffer, mimeType);
+    fullText = await describeImage(buffer, mimeType);
   } else {
     logger.info(
       { fileName: file.name, extension, mimeType, size: buffer.length },
       "extracting text from document",
     );
-    text = await extractText(buffer, extension);
-    if (!text || !text.trim()) {
-      throw new Error("No se pudo extraer texto del archivo");
+    fullText = await extractText(buffer, extension);
+    if (!fullText || !fullText.trim()) {
+      throw new Error("Could not extract text from file");
     }
   }
 
-  if (!text || !text.trim()) {
-    throw new Error("No se pudo obtener texto del archivo");
+  if (!fullText || !fullText.trim()) {
+    throw new Error("Could not obtain text from file");
   }
 
-  const parts = await textSplitter.splitText(text);
+  // Generate a super detailed description of the full document content.
+  const description = await generateDetailedDescription(fullText);
+
+  // Split the description into chunks for embedding.
+  const parts = await textSplitter.splitText(description);
 
   const document = await DocumentRepository.createDocument({
     nombre: file.name,
     mimeType,
+    content: fullText,
     userId,
   });
 
   if (parts.length) {
-    await DocumentRepository.createChunks(
+    const insertedChunks = await DocumentRepository.createChunks(
       parts.map((content, chunkIndex) => ({
         documentId: document.id,
         chunkIndex,
         content,
       })),
+    );
+
+    // Generate embeddings for the new chunks immediately during upload
+    const chunkEmbeddings = await embed(
+      insertedChunks.map((chunk) => chunk.content),
+      "passage",
+    );
+
+    for (const [index, chunk] of insertedChunks.entries()) {
+      await DocumentRepository.updateChunkEmbedding(
+        chunk.id,
+        chunkEmbeddings[index],
+      );
+    }
+
+    logger.info(
+      { documentId: document.id, chunks: insertedChunks.length },
+      "document chunks embedded during upload",
     );
   }
 

@@ -4,13 +4,41 @@ import OpenAI from "openai";
 import { revalidatePath } from "next/cache";
 
 import { ChatRepository } from "@/db/chats";
+import { DataBaseRepository } from "@/db/data-bases";
 import { getSession } from "@/lib/auth/session";
-
-const UNKNOWN_ANSWER =
-  "The answer to this question is not in the documents provided";
+import { PostgresConnection } from "@/lib/postgres-connection";
+import { decryptDatabaseUrl } from "@/lib/db-encryption";
+import { extractSqlFromText, isReadOnlySql } from "@/lib/sql-safety";
+import { logger } from "@/lib/logger";
 
 // Maximum number of previous conversation turns to include as context.
 const MAX_CONTEXT_MESSAGES = 10;
+const MAX_ITERATIONS = 5;
+
+const NO_INFO_ANSWER =
+  "The information requested does not exist in the uploaded documents or connected databases.";
+
+const NO_SOURCES_ANSWER =
+  "Add a document or a database to start chatting.";
+
+type ChartDataPayload = {
+  title: string;
+  xKey: string;
+  yKey: string;
+  xLabel: string;
+  yLabel: string;
+  rows: Record<string, unknown>[];
+};
+
+type ChatResponse = {
+  answer: string;
+  tableData?: Record<string, unknown>[];
+  chartData?: ChartDataPayload;
+  sql?: string;
+  rows?: Record<string, unknown>[];
+  rowCount?: number;
+  source: "documents" | "database" | "both" | "none";
+};
 
 export async function getChatMessages(chatId: string) {
   const session = await getSession();
@@ -50,16 +78,47 @@ export async function sendChatMessage(chatId: string | null, question: string) {
     chat = await ChatRepository.create(session.userId, trimmedQuestion);
   }
   if (!chat) {
-    return { error: "Could not create the chat." };
+    return { error: "Could not create the chat." }
   }
 
-  const { context, chunks } = await ChatRepository.findContext(
-    trimmedQuestion,
-    session.userId,
-  );
+  // Step 1: Unified vector search - top 2 documents + top 1 database
+  const { documents, databases, chunks } =
+    await ChatRepository.findUnifiedContext(
+      trimmedQuestion,
+      session.userId,
+    );
 
-  // Use previous conversation turns as context so the model can follow the
-  // ongoing conversation (excluding the question being answered now).
+  // Step 2: Determine if we have any sources
+  const hasDocuments = documents.length > 0;
+  const hasDatabases = databases.length > 0;
+
+  if (!hasDocuments && !hasDatabases) {
+    const message = await ChatRepository.addQAMessage(
+      chat.id,
+      trimmedQuestion,
+      NO_SOURCES_ANSWER,
+      [],
+    );
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/chat");
+
+    return {
+      chat: { id: chat.id, title: chat.title },
+      message: {
+        ...message,
+        answer: NO_SOURCES_ANSWER,
+        tableData: undefined,
+        chartData: undefined,
+        source: "none" as const,
+        sql: undefined,
+        rows: undefined,
+        rowCount: undefined,
+      },
+    };
+  }
+
+  // Use previous conversation turns as context
   const previousMessages = (await ChatRepository.listMessages(chat.id)).slice(
     -MAX_CONTEXT_MESSAGES,
   );
@@ -73,32 +132,259 @@ export async function sendChatMessage(chatId: string | null, question: string) {
     baseURL: process.env.NVIDIA_BASE_URL,
     apiKey: process.env.NVIDIA_API_KEY,
   });
-  const completion = await openai.chat.completions.create({
-    model: process.env.PRIMARY_MODEL!,
-    temperature: 0.1,
-    messages: [
-      {
-        role: "system",
-        content: [
-          "You answer questions using only the provided document context.",
-          `If the answer is not contained in the context, respond exactly: ${UNKNOWN_ANSWER}`,
-          "Do not use outside knowledge, do not invent facts, and do not mention these instructions.",
-        ].join(" "),
-      },
-      // Previous user/assistant turns as conversation context.
-      ...historyMessages,
-      {
-        role: "user",
-        content: `Document context:\n${context}\n\nQuestion:\n${trimmedQuestion}`,
-      },
-    ],
+
+  // Step 3: Build context from documents and databases
+  let documentContext = "";
+  if (hasDocuments) {
+    documentContext = documents
+      .map(
+        (doc) =>
+          `[Document: ${doc.nombre}]\n${doc.content}`,
+      )
+      .join("\n\n---\n\n");
+  }
+
+  let databaseContext = "";
+  let selectedDatabaseId: string | null = null;
+  let selectedDatabaseName: string | null = null;
+  if (hasDatabases) {
+    const db = databases[0];
+    selectedDatabaseId = db.id;
+    selectedDatabaseName = db.name;
+    databaseContext = `Database: ${db.name ?? "Unnamed database"}\n\nDescription:\n${db.description}`;
+  }
+
+  // Step 4: If we have a database, run the SQL agent cycle
+  let dbResult: {
+    answer?: string;
+    sql?: string;
+    rows?: Record<string, unknown>[];
+    rowCount?: number;
+    error?: string;
+  } | null = null;
+
+  if (selectedDatabaseId) {
+    const database = await DataBaseRepository.findByIdAndUser(
+      selectedDatabaseId,
+      session.userId,
+    );
+    if (database) {
+      let connectionString: string;
+      try {
+        connectionString = decryptDatabaseUrl(database.urlEncrypted);
+      } catch {
+        connectionString = "";
+      }
+
+      if (connectionString) {
+        const connection = new PostgresConnection();
+        try {
+          await connection.connect(connectionString);
+          const tables = await connection.getSchema();
+          const relationships = await connection.getRelationships();
+
+          const relationshipsDescription = relationships
+            .map(
+              (fk) =>
+                `${fk.sourceTable}.${fk.sourceColumn} → ${fk.targetTable}.${fk.targetColumn}`,
+            )
+            .join("\n");
+
+          const schemaDescription = tables
+            .map(
+              (table) =>
+                `Table: ${table.tableName}\n` +
+                table.columns
+                  .map(
+                    (col) => {
+                      const exactType = col.udtName && col.udtName !== col.dataType
+                        ? `${col.dataType} (PostgreSQL: ${col.udtName})`
+                        : col.dataType;
+                      const size = col.characterMaximumLength
+                        ? `, length ${col.characterMaximumLength}`
+                        : col.numericPrecision != null
+                          ? `, precision ${col.numericPrecision}${col.numericScale != null ? `, scale ${col.numericScale}` : ""}`
+                          : "";
+                      const constraints = [
+                        col.isNullable ? "NULL" : "NOT NULL",
+                        col.isPrimaryKey ? "PRIMARY KEY" : null,
+                      ].filter(Boolean).join(", ");
+                      return `  - ${col.columnName} (${exactType}${size ? size : ""}, ${constraints})`;
+                    },
+                  )
+                  .join("\n"),
+            )
+            .join("\n\n");
+
+          let lastError: string | null = null;
+          let lastSql: string | null = null;
+          let lastErrorCode: string | null = null;
+          let finalSql: string | null = null;
+          let finalRows: Record<string, unknown>[] | null = null;
+          let finalRowCount = 0;
+
+          for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
+            const systemPrompt = `
+You are a PostgreSQL expert. Your task is to generate a SINGLE read-only SELECT query that answers the user's question.
+
+STRICT RULES:
+1. Output ONLY a valid SQL SELECT statement. No markdown, no explanations, no extra text.
+2. Only SELECT queries are allowed. No INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, etc.
+3. Do not use transactions (BEGIN/COMMIT).
+4. Use only tables and columns from the provided schema.
+   Respect exact PostgreSQL types: use date/time columns for temporal functions, numeric types for arithmetic and UUID/enum values exactly as declared.
+5. Prefer explicit column names over SELECT *.
+6. Do NOT use CTEs (WITH clauses), subqueries, or nested SELECTs unless needed to reference a derived column alias in GROUP BY or ORDER BY. Use JOINs between tables instead.
+7. Add LIMIT 100 to avoid huge results.
+8. Whenever possible, return at most two result columns: a dimension/category/time column (X) and a numeric measure column (Y). Use readable aliases and an appropriate GROUP BY/ORDER BY.
+9. Prefer time columns for the X axis when the question involves trends, periods, dates, months, years, or history. Return the time value and a numeric aggregate as exactly two columns.
+10. Use count, sum, avg, or another numeric measure for the Y axis whenever the question asks for quantities or rankings.
+11. PostgreSQL does NOT allow SELECT aliases in GROUP BY or ORDER BY. Repeat the full expression in GROUP BY and ORDER BY, or use positional references like GROUP BY 1.
+12. In queries with GROUP BY, ORDER BY can only reference grouped columns or aggregate expressions, not arbitrary columns.
+13. If the question cannot be answered with a SELECT query, output exactly: SELECT 'Unable to answer' AS result;
+
+DATABASE SCHEMA:
+${schemaDescription}
+
+TABLE RELATIONSHIPS (foreign keys):
+${relationshipsDescription || "No foreign key relationships found."}
+
+USER QUESTION:
+${trimmedQuestion}
+`;
+
+            const userPrompt: string = lastError
+              ? `The previous query failed or did not answer the question. Error: ${lastError}\n\nPrevious SQL:\n${lastSql}\n\nPlease generate a corrected read-only SELECT query.`
+              : `Generate a read-only SELECT query to answer: ${trimmedQuestion}`;
+
+            const completion = await openai.chat.completions.create({
+              model: process.env.PRIMARY_MODEL!,
+              temperature: 0.1,
+              messages: [
+                { role: "system", content: systemPrompt },
+                ...historyMessages,
+                { role: "user", content: userPrompt },
+              ],
+            });
+
+            const rawSql: string =
+              completion.choices[0]?.message?.content?.trim() || "";
+            const sql: string = extractSqlFromText(rawSql) || rawSql.trim();
+
+            if (lastSql !== null && sql === lastSql) {
+              lastError = `The model keeps generating the same failing query. Stopping. Last SQL:\n${sql}`;
+              break;
+            }
+
+            lastSql = sql;
+
+            if (!isReadOnlySql(sql)) {
+              lastError = "Generated SQL is not a read-only SELECT query.";
+              continue;
+            }
+
+            finalSql = sql;
+
+            try {
+              const { rows, rowCount } = await connection.executeReadOnlyQuery(sql);
+              finalRows = rows;
+              finalRowCount = rowCount;
+
+              if (rows.length === 0) {
+                lastError = "The query returned no rows. Try a different approach.";
+                continue;
+              }
+
+              // Validate with LLM
+              const validationCompletion = await openai.chat.completions.create({
+                model: process.env.PRIMARY_MODEL!,
+                temperature: 0.1,
+                messages: [
+                  {
+                    role: "system",
+                    content:
+                      "You are a validation expert. Given a user question, a SQL query, and the query results, determine if the results fully answer the question. Respond with exactly 'YES' if the results answer the question, or 'NO' followed by a brief explanation of what is missing.",
+                  },
+                  ...historyMessages,
+                  {
+                    role: "user",
+                    content: `User question: ${trimmedQuestion}\n\nSQL query: ${sql}\n\nQuery results (${rows.length} rows):\n${JSON.stringify(rows.slice(0, 20), null, 2)}\n\nDoes this answer the question?`,
+                  },
+                ],
+              });
+
+              const validationResult: string =
+                validationCompletion.choices[0]?.message?.content?.trim() || "";
+
+              if (/^YES/i.test(validationResult)) {
+                // Generate final answer from SQL results
+                const answerCompletion = await openai.chat.completions.create({
+                  model: process.env.PRIMARY_MODEL!,
+                  temperature: 0.3,
+                  messages: [
+                    {
+                      role: "system",
+                      content:
+                        "You are a helpful assistant. Answer the user's question using only the provided query results. Be concise and clear. If the results are empty, say so.",
+                    },
+                    ...historyMessages,
+                    {
+                      role: "user",
+                      content: `User question: ${trimmedQuestion}\n\nQuery results:\n${JSON.stringify(rows, null, 2)}`,
+                    },
+                  ],
+                });
+
+                const answer: string =
+                  answerCompletion.choices[0]?.message?.content?.trim() ||
+                  "No answer could be generated.";
+
+                dbResult = {
+                  answer,
+                  sql: finalSql ?? undefined,
+                  rows: finalRows ?? undefined,
+                  rowCount: finalRowCount,
+                };
+                break;
+              }
+
+              lastError = validationResult;
+            } catch (error) {
+              const pgError = error as { code?: string; message?: string } | undefined;
+              const errorCode = pgError?.code ?? null;
+              lastError = error instanceof Error ? error.message : String(error);
+
+              if (lastErrorCode !== null && errorCode === lastErrorCode) {
+                lastError = `The model keeps failing with the same database error (${errorCode}). Stopping.`;
+                break;
+              }
+              lastErrorCode = errorCode;
+            }
+          }
+        } finally {
+          await connection.disconnect();
+        }
+      }
+    }
+  }
+
+  // Step 5: Generate the unified response using both document context and DB results
+  const response = await generateUnifiedResponse({
+    openai,
+    question: trimmedQuestion,
+    documentContext,
+    databaseContext,
+    hasDocuments,
+    hasDatabases,
+    dbResult,
+    historyMessages,
   });
-  const answer =
-    completion.choices[0]?.message?.content?.trim() || UNKNOWN_ANSWER;
+
+  // Step 6: Save the message
   const message = await ChatRepository.addQAMessage(
     chat.id,
     trimmedQuestion,
-    answer,
+    response.answer,
     chunks,
   );
 
@@ -107,6 +393,132 @@ export async function sendChatMessage(chatId: string | null, question: string) {
 
   return {
     chat: { id: chat.id, title: chat.title },
-    message,
+    message: {
+      ...message,
+      answer: response.answer,
+      tableData: response.tableData,
+      chartData: response.chartData,
+      source: response.source,
+      sql: response.sql,
+      rows: response.rows,
+      rowCount: response.rowCount,
+    },
   };
+}
+
+async function generateUnifiedResponse({
+  openai,
+  question,
+  documentContext,
+  databaseContext,
+  hasDocuments,
+  hasDatabases,
+  dbResult,
+  historyMessages,
+}: {
+  openai: OpenAI;
+  question: string;
+  documentContext: string;
+  databaseContext: string;
+  hasDocuments: boolean;
+  hasDatabases: boolean;
+  dbResult: {
+    answer?: string;
+    sql?: string;
+    rows?: Record<string, unknown>[];
+    rowCount?: number;
+    error?: string;
+  } | null;
+  historyMessages: { role: "user" | "assistant"; content: string }[];
+}): Promise<ChatResponse> {
+  const systemPrompt = `
+You are an expert conversational analytics assistant for ERP systems. Your job is to answer user questions using information from uploaded documents and/or a connected database.
+
+AVAILABLE CONTEXT:
+${hasDocuments ? `DOCUMENTS:\n${documentContext}\n\n` : ""}
+${hasDatabases ? `DATABASE:\n${databaseContext}\n\n` : ""}
+
+INSTRUCTIONS:
+1. Answer the user's question using ONLY the provided context. Do not invent information.
+2. If the answer cannot be found in any of the provided sources, respond exactly with: "${NO_INFO_ANSWER}"
+3. Always try to present the answer in a table format when the data is tabular or can be structured.
+4. Always generate chart data (bar, line, pie) when possible. Even if the answer comes only from documents, extract tabular data from the text and structure it for charts.
+5. If the data cannot be presented as statistics but a database is available, generate a SQL query to fetch related information and display it.
+6. Generate a SHORT, DESCRIPTIVE TITLE for the charts (not the same as the user's question). The title should summarize what the charts show.
+7. Respond with a JSON object with the following structure:
+   {
+     "answer": "Your answer text (can include markdown tables)",
+     "source": "documents" | "database" | "both" | "none",
+     "tableData": [array of objects with string/number values, or null],
+     "chartData": {
+       "title": "short descriptive chart title",
+       "xKey": "column name for x axis",
+       "yKey": "column name for y axis",
+       "xLabel": "human readable x axis label",
+       "yLabel": "human readable y axis label",
+       "rows": [array of data rows]
+     } | null,
+     "sql": "SQL query if one was executed, or null",
+     "rows": "raw query results if any, or null",
+     "rowCount": number of rows or null
+   }
+
+Be meticulous. Do not hallucinate. If no data is available for charts, set chartData to null.
+`;
+
+  const completion = await openai.chat.completions.create({
+    model: process.env.PRIMARY_MODEL!,
+    temperature: 0.2,
+    messages: [
+      { role: "system", content: systemPrompt },
+      ...historyMessages,
+      {
+        role: "user",
+        content: `User question: ${question}\n\n${
+          dbResult?.answer ? `Database query result: ${dbResult.answer}\n` : ""
+        }Respond with the JSON object described above.`,
+      },
+    ],
+  });
+
+  const rawContent =
+    completion.choices[0]?.message?.content?.trim() || "";
+
+  // Try to parse JSON from the response
+  let parsed: ChatResponse;
+  try {
+    // Extract JSON from markdown code blocks if present
+    const jsonMatch = rawContent.match(/```(?:json)?\s*\n([\s\S]*?)\n```/i);
+    const jsonStr = jsonMatch ? jsonMatch[1] : rawContent;
+    parsed = JSON.parse(jsonStr);
+  } catch {
+    // Fallback: wrap the raw text as an answer
+    parsed = {
+      answer: rawContent,
+      source: hasDocuments && hasDatabases ? "both" : hasDocuments ? "documents" : "database",
+      tableData: undefined,
+      chartData: undefined,
+      sql: dbResult?.sql,
+      rows: dbResult?.rows,
+      rowCount: dbResult?.rowCount,
+    };
+  }
+
+  // Ensure source is set correctly
+  if (!parsed.source) {
+    parsed.source = hasDocuments && hasDatabases
+      ? "both"
+      : hasDocuments
+        ? "documents"
+        : "database";
+  }
+
+  // Merge DB results if not already present
+  if (dbResult && !parsed.sql) {
+    parsed.sql = dbResult.sql;
+    parsed.rows = dbResult.rows;
+    parsed.rowCount = dbResult.rowCount;
+  }
+
+  return parsed;
 }

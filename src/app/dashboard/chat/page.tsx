@@ -21,7 +21,8 @@ export default async function ChatPage() {
       <div>
         <h1 className="text-xl font-semibold text-foreground">Chat</h1>
         <p className="text-sm text-muted-foreground">
-          Ask questions using your uploaded knowledge.
+          Ask questions about your ERP documents and connected databases.
+          Answers include tables and charts.
         </p>
       </div>
       <ChatWorkspace

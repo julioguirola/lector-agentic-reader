@@ -13,6 +13,8 @@ import {
   RiChat3Line,
   RiLoader4Line,
   RiAddLine,
+  RiFileTextLine,
+  RiDatabase2Line,
 } from "@remixicon/react";
 
 import { getChatMessages, sendChatMessage } from "@/app/dashboard/chat/actions";
@@ -21,7 +23,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import ResponseMarkdown from "@/components/dashboard/response-markdown";
-
+import {
+  BarChartDemo,
+} from "@/components/dashboard/estadisticas/bar-chart";
+import {
+  LineChartDemo,
+} from "@/components/dashboard/estadisticas/line-chart";
+import {
+  PieChartDemo,
+} from "@/components/dashboard/estadisticas/pie-chart";
 type ChatSummary = { id: string; title: string };
 
 type ChunkSummary = {
@@ -33,12 +43,22 @@ type ChunkSummary = {
   isPrimary: boolean;
 };
 
+import type { ChartData } from "@/components/dashboard/estadisticas/chart-data";
+
+type ChartDataPayload = ChartData;
+
 type ChatMessage = {
   id: string;
   question: string;
   answer: string;
   createdAt: Date;
   chunks: ChunkSummary[];
+  tableData?: Record<string, unknown>[];
+  chartData?: ChartDataPayload | null;
+  source?: "documents" | "database" | "both" | "none";
+  sql?: string;
+  rows?: Record<string, unknown>[];
+  rowCount?: number;
   pending?: boolean;
 };
 
@@ -87,6 +107,140 @@ function ContextChunks({ chunks }: { chunks: ChunkSummary[] }) {
   );
 }
 
+function MessageCharts({
+  chartData,
+  selectedMessageId,
+  messageId,
+}: {
+  chartData: ChartDataPayload | null;
+  selectedMessageId: string | null;
+  messageId: string;
+}) {
+  const isSelected = selectedMessageId === messageId;
+
+  if (!chartData) {
+    return (
+      <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+        No chart data available for this response.
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-6">
+      <Card className="h-full">
+        <CardHeader>
+          <CardTitle className="text-sm">
+            {chartData.title} (Bar)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <BarChartDemo data={chartData} />
+        </CardContent>
+      </Card>
+
+      <Card className="h-full">
+        <CardHeader>
+          <CardTitle className="text-sm">
+            {chartData.title} (Line)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <LineChartDemo
+            data={{
+              title: chartData.title,
+              xKey: chartData.xKey,
+              yKey: chartData.yKey,
+              xLabel: chartData.xLabel,
+              yLabel: chartData.yLabel,
+              rows: chartData.rows,
+            }}
+          />
+        </CardContent>
+      </Card>
+
+      <Card className="h-full">
+        <CardHeader>
+          <CardTitle className="text-sm">
+            {chartData.title} (Pie)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <PieChartDemo
+            data={{
+              title: chartData.title,
+              xKey: chartData.xKey,
+              yKey: chartData.yKey,
+              xLabel: chartData.xLabel,
+              yLabel: chartData.yLabel,
+              rows: chartData.rows,
+            }}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function MessageTable({
+  tableData,
+  selectedMessageId,
+  messageId,
+}: {
+  tableData: Record<string, unknown>[] | undefined;
+  selectedMessageId: string | null;
+  messageId: string;
+}) {
+  const isSelected = selectedMessageId === messageId;
+
+  if (!tableData?.length) {
+    return null;
+  }
+
+  const keys = Object.keys(tableData[0]);
+
+  return (
+    <Card className={isSelected ? "bg-muted/50 border border-primary/50" : ""}>
+      <CardHeader>
+        <CardTitle className="text-sm">Data table</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0 overflow-x-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr>
+              {keys.map((key) => (
+                <th
+                  key={key}
+                  className="border border-border bg-background/50 px-2 py-1 text-left text-xs font-medium text-muted-foreground"
+                >
+                  {key}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tableData.map((row, rowIndex) => (
+              <tr
+                key={rowIndex}
+                className="border-b border-border/50"
+              >
+                {keys.map((key) => (
+                  <td
+                    key={key}
+                    className="border border-border/50 px-2 py-1 text-xs"
+                  >
+                    {String(row[key] ?? "")}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function ChatWorkspace({
   chats,
   initialChatId,
@@ -103,6 +257,9 @@ export default function ChatWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(
+    initialMessages.length > 0 ? initialMessages[0].id : null,
+  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -113,6 +270,7 @@ export default function ChatWorkspace({
     if (loadingChatId === chatId || pending) return;
     setError(null);
     setLoadingChatId(chatId);
+    setSelectedMessageId(null);
     startTransition(async () => {
       try {
         const result = await getChatMessages(chatId);
@@ -122,6 +280,9 @@ export default function ChatWorkspace({
         }
         setActiveChatId(chatId);
         setMessages(result.messages);
+        setSelectedMessageId(
+          result.messages.length > 0 ? result.messages[0].id : null,
+        );
       } finally {
         setLoadingChatId(null);
       }
@@ -133,6 +294,7 @@ export default function ChatWorkspace({
     setMessages([]);
     setQuestion("");
     setError(null);
+    setSelectedMessageId(null);
   }
 
   function submitQuestion(event: FormEvent<HTMLFormElement>) {
@@ -141,6 +303,7 @@ export default function ChatWorkspace({
     const text = question.trim();
     setQuestion("");
     setError(null);
+
     const optimisticMessage: ChatMessage = {
       id: `optimistic-${Date.now()}`,
       question: text,
@@ -150,6 +313,8 @@ export default function ChatWorkspace({
       pending: true,
     };
     setMessages((current) => [...current, optimisticMessage]);
+    setSelectedMessageId(optimisticMessage.id);
+
     startTransition(async () => {
       const result = await sendChatMessage(activeChatId, text);
       if (result.error) {
@@ -158,27 +323,43 @@ export default function ChatWorkspace({
         setMessages((current) =>
           current.filter((message) => message.id !== optimisticMessage.id),
         );
+        setSelectedMessageId(null);
         return;
       }
+
       if (!result.chat || !result.message) {
         setError("The answer could not be generated.");
         setQuestion(text);
         setMessages((current) =>
           current.filter((message) => message.id !== optimisticMessage.id),
         );
+        setSelectedMessageId(null);
         return;
       }
+
       if (!chatList.some((chat) => chat.id === result.chat.id)) {
         setChatList((current) => [result.chat!, ...current]);
       }
       setActiveChatId(result.chat.id);
+
+      const newMessage: ChatMessage = {
+        ...result.message,
+        chunks: result.message.chunks || [],
+        tableData: result.message.tableData,
+        chartData: result.message.chartData,
+        source: result.message.source,
+        sql: result.message.sql,
+        rows: result.message.rows,
+        rowCount: result.message.rowCount,
+        pending: false,
+      };
+
       setMessages((current) =>
         current.map((message) =>
-          message.id === optimisticMessage.id
-            ? { ...result.message, id: result.message.id }
-            : message,
+          message.id === optimisticMessage.id ? newMessage : message,
         ),
       );
+      setSelectedMessageId(newMessage.id);
     });
   }
 
@@ -188,6 +369,12 @@ export default function ChatWorkspace({
       event.currentTarget.form?.requestSubmit();
     }
   }
+
+  function handleSelectMessage(message: ChatMessage) {
+    setSelectedMessageId(message.id);
+  }
+
+  const selectedMessage = messages.find((m) => m.id === selectedMessageId);
 
   return (
     <div className="grid h-[calc(100dvh-11rem)] min-h-225 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
@@ -255,46 +442,59 @@ export default function ChatWorkspace({
               <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
                 <RiChat3Line className="mb-3 size-8 text-muted-foreground" />
                 <p className="text-sm font-medium">
-                  Ask a question about your documents
+                  Ask a question about your ERP
                 </p>
                 <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
-                  Answers are based only on the documents in your knowledge
-                  base.
+                  Answers come from your documents and connected database,
+                  with tables and charts.
                 </p>
               </div>
             ) : (
               messages.map((message) => (
                 <div
                   key={message.id}
-                  className="space-y-2"
+                  onClick={() => handleSelectMessage(message)}
+                  className={`space-y-2 p-2 rounded-lg cursor-pointer transition-colors duration-150 ${
+                    selectedMessageId === message.id
+                      ? "bg-muted/50 border border-primary/50"
+                      : "hover:bg-muted/30"
+                  }`}
                 >
                   <div className="flex justify-end">
-                    <div
-                      className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 rounded-lg bg-primary text-primary-foreground"
-                    >
+                    <div className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 rounded-lg bg-primary text-primary-foreground">
                       {message.question}
                     </div>
                   </div>
-                  {message.pending ? (
-                    <div className="flex justify-start">
-                      <RiLoader4Line
-                        className="size-4 animate-spin"
-                        aria-label="Generating answer"
-                      />
-                    </div>
-                  ) : (
-                    <div className="flex justify-start">
-                      <div
-                        className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground"
-                      >
+                  <div className="flex justify-start">
+                    {message.pending ? (
+                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground">
+                        <RiLoader4Line
+                          className="size-4 animate-spin mr-1"
+                          aria-label="Generating answer"
+                        />
+                        <span>Generating answer...</span>
+                      </div>
+                    ) : (
+                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground">
                         <ResponseMarkdown text={message.answer} />
+                        {message.source && message.source !== "none" && (
+                          <div className="mt-1">
+                            <span className="text-[0.65em] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium text-xs">
+                              {message.source}
+                            </span>
+                          </div>
+                        )}
                         <ContextChunks chunks={message.chunks} />
                       </div>
-                    </div>
-                  )}
+                    )}
+                    {message.rowCount != null && (
+                      <div className="hidden">{message.rows?.length ?? 0} row(s) returned</div>
+                    )}
+                  </div>
                 </div>
               ))
             )}
+            <div ref={messagesEndRef} />
           </div>
           {error && <p className="text-xs text-destructive">{error}</p>}
           <form
@@ -305,7 +505,7 @@ export default function ChatWorkspace({
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               onKeyDown={handleQuestionKeyDown}
-              placeholder="Ask a question about your documents..."
+              placeholder="Ask a question about your ERP documents and database..."
               rows={2}
               disabled={pending}
               className="resize-none"
@@ -319,6 +519,53 @@ export default function ChatWorkspace({
               <RiArrowUpLine />
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Right panel: selected message details (table + charts) */}
+      <Card className="flex h-full min-h-0 flex-col">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 sm:px-6">
+          <CardTitle className="text-sm">Response details</CardTitle>
+        </CardHeader>
+        <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6 overflow-y-auto">
+          {selectedMessage ? (
+            <div className="space-y-6">
+              {selectedMessage.tableData && selectedMessage.tableData.length > 0 && (
+                <MessageTable
+                  tableData={selectedMessage.tableData}
+                  selectedMessageId={selectedMessageId}
+                  messageId={selectedMessage.id}
+                />
+              )}
+              {selectedMessage.chartData && (
+                <MessageCharts
+                  chartData={selectedMessage.chartData}
+                  selectedMessageId={selectedMessageId}
+                  messageId={selectedMessage.id}
+                />
+              )}
+              {selectedMessage.sql && (
+                <div className="border rounded-md border-border bg-background/50 p-3">
+                  <div className="flex items-center gap-2 mb-2">
+                    <RiDatabase2Line className="size-3 text-muted-foreground" />
+                    <span className="text-xs font-medium text-muted-foreground">SQL query</span>
+                  </div>
+                  <pre className="text-xs text-foreground break-all p-2 bg-muted rounded border border-border/50 overflow-x-auto">
+                    {selectedMessage.sql}
+                  </pre>
+                </div>
+              )}
+              {!selectedMessage.tableData && !selectedMessage.chartData && !selectedMessage.sql && (
+                <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
+                  <p className="text-sm">No structured data available for this response.</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
+              <p className="text-sm">Select a message to view its table and charts.</p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

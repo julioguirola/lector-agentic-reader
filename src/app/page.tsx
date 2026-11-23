@@ -15,7 +15,8 @@ import {
   RiArrowRightLine,
   RiChat3Line,
   RiFileTextLine,
-  RiShieldLine,
+  RiDatabase2Line,
+  RiBarChartLine,
 } from "@remixicon/react";
 
 function LandingSkeleton() {
@@ -44,11 +45,12 @@ export default async function Home() {
             <div className="mx-auto max-w-4xl">
               <div className="text-center sm:text-left">
                 <h1 className="text-4xl font-heading font-bold tracking-tight text-foreground sm:text-6xl">
-                  Turn your documents into answers
+                  Conversational Analytics over the ERP
                 </h1>
                 <p className="mt-6 max-w-2xl mx-auto sm:mx-0 sm:text-left text-xl leading-8 text-muted-foreground">
-                  Ask questions and get clear answers from your entire knowledge
-                  base, using the information in all your uploaded documents.
+                  Ask questions about your ERP documents and databases in plain
+                  language. Get answers backed by your data, with tables and
+                  charts generated automatically.
                 </p>
                 <div className="mt-10 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-4">
                   <Link href="/auth/login">
@@ -79,43 +81,44 @@ export default async function Home() {
                   How Lector helps
                 </h2>
                 <p className="mt-4 max-w-2xl mx-auto text-sm leading-6 text-muted-foreground">
-                  A simple way to turn your documents into useful answers.
+                  Turn your ERP data and documents into conversational insights.
                 </p>
               </div>
               <div className="mt-16 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
                 <Card>
                   <CardHeader className="pb-2">
                     <RiFileTextLine className="mb-2 size-5 text-muted-foreground" />
-                    <CardTitle>Bring your knowledge together</CardTitle>
+                    <CardTitle>Upload your knowledge</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <CardDescription>
-                      Upload documents from different sources and keep the
-                      information you need in one place.
+                      Upload ERP documents, reports, and manuals. Each document
+                      is analyzed in full and indexed for semantic search.
                     </CardDescription>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="pb-2">
-                    <RiChat3Line className="mb-2 size-5 text-muted-foreground" />
-                    <CardTitle>Ask questions naturally</CardTitle>
+                    <RiDatabase2Line className="mb-2 size-5 text-muted-foreground" />
+                    <CardTitle>Connect your ERP database</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <CardDescription>
-                      Ask questions in plain language instead of searching
-                      through long documents manually.
+                      Connect your PostgreSQL ERP database. The system reads
+                      its structure and answers analytical questions using live
+                      data.
                     </CardDescription>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="pb-2">
-                    <RiShieldLine className="mb-2 size-5 text-muted-foreground" />
-                    <CardTitle>Get answers with context</CardTitle>
+                    <RiBarChartLine className="mb-2 size-5 text-muted-foreground" />
+                    <CardTitle>Tables and charts</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <CardDescription>
-                      Receive focused answers based on the content you have
-                      uploaded, not generic information.
+                      Every answer includes structured tables and automatic
+                      charts (bar, line, pie) to visualize your ERP data.
                     </CardDescription>
                   </CardContent>
                 </Card>
@@ -130,7 +133,8 @@ export default async function Home() {
                 Ready to get started?
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Join thousands of teams organizing their knowledge with Lector.
+                Join thousands of teams organizing their ERP knowledge with
+                Lector.
               </p>
               <div className="mt-10">
                 <Link href="/auth/login">
@@ -147,7 +151,7 @@ export default async function Home() {
         <footer className="border-t border-border bg-background px-4 py-8 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-5xl text-center">
             <span className="text-xs text-muted-foreground">
-              Lector · AI knowledge workspace
+              Lector · Conversational Analytics over the ERP
             </span>
           </div>
         </footer>

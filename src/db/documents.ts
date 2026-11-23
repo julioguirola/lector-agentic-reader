@@ -4,6 +4,16 @@ import { db } from "@/db/db";
 import { documents, chunks } from "@/db/schema";
 import { embed } from "@/lib/embedder";
 
+export type DocumentSummary = {
+  id: string;
+  nombre: string;
+  mimeType: string;
+  content: string | null;
+  chunks: number;
+  processedChunks: number;
+  processedPercentage: number;
+};
+
 export class DocumentRepository {
   private static readonly EMBEDDING_BATCH_SIZE = parseInt(
     process.env.EMBEDDING_BATCH_SIZE!,
@@ -12,6 +22,7 @@ export class DocumentRepository {
   static async createDocument(data: {
     nombre: string;
     mimeType: string;
+    content: string | null;
     userId: string;
   }) {
     const [document] = await db.insert(documents).values(data).returning();
@@ -29,6 +40,16 @@ export class DocumentRepository {
       return [];
     }
     return await db.insert(chunks).values(data).returning();
+  }
+
+  static async updateChunkEmbedding(
+    chunkId: bigint,
+    embedding: number[],
+  ) {
+    await db
+      .update(chunks)
+      .set({ embedding })
+      .where(eq(chunks.id, chunkId));
   }
 
   static async processEmbeddings(documentId: string, userId: string) {
@@ -76,6 +97,7 @@ export class DocumentRepository {
         id: documents.id,
         nombre: documents.nombre,
         mimeType: documents.mimeType,
+        content: documents.content,
         chunks: count(chunks.id),
         processedChunks: count(
           sql`CASE WHEN ${chunks.embedding} IS NOT NULL THEN 1 END`,
@@ -94,6 +116,7 @@ export class DocumentRepository {
         id: row.id,
         nombre: row.nombre,
         mimeType: row.mimeType,
+        content: row.content ?? null,
         chunks: total,
         processedChunks: processed,
         processedPercentage:

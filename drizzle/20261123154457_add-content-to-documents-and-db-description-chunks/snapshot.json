@@ -1,0 +1,227 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ae345bb0-9a2f-42dc-86d4-8e547881b693",
+  "prevIds": [
+    "efdfb48b-a11d-4d9c-a2f2-fcb264fa13a9"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "database_description_chunks"
+      ],
+      "writes": [
+        "s|tbl|public.database_description_chunks",
+        "n|tbl|public.database_description_chunks",
+        "e|tbl|public.database_description_chunks",
+        "n|rel|public.database_description_chunks",
+        "n|type|public.database_description_chunks",
+        "n|rel|public.database_description_chunks_pkey",
+        "n|rel|public.database_description_chunks_data_base_id_chunk_index_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "documents",
+        "content"
+      ],
+      "writes": [
+        "s|col|public.documents.content",
+        "n|col|public.documents.content",
+        "e|col|public.documents.content"
+      ],
+      "reads": [
+        "n|tbl|public.documents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "database_description_chunks"
+      ],
+      "writes": [
+        "s|fk|public.database_description_chunks.database_description_chunks_data_base_id_data_bases_id_fkey",
+        "n|fk|public.database_description_chunks.database_description_chunks_data_base_id_data_bases_id_fkey",
+        "e|fk|public.database_description_chunks.database_description_chunks_data_base_id_data_bases_id_fkey",
+        "n|con|public.database_description_chunks.database_description_chunks_data_base_id_data_bases_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.database_description_chunks",
+        "n|sch|public",
+        "n|tbl|public.data_bases",
+        "n|sch|public",
+        "n|col|public.database_description_chunks.data_base_id",
+        "n|col|public.data_bases.id",
+        "e|uniqueness|public.data_bases.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "database_description_chunks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "id",
+        "type": "bigserial",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "data_base_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "chunk_index",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "content",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "embedding",
+        "type": "vector(2000)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "documents",
+        "name": "content",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "database_description_chunks_data_base_id_data_bases_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "data_base_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "data_bases",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "database_description_chunks_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "database_description_chunks",
+        "name": "database_description_chunks_data_base_id_chunk_index_unique",
+        "nameExplicit": false,
+        "columns": [
+          "data_base_id",
+          "chunk_index"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

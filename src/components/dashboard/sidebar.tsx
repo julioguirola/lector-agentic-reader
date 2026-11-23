@@ -14,6 +14,7 @@ import {
   RiFileLine,
   RiHomeLine,
   RiLogoutBoxLine,
+  RiSettingsLine,
 } from "@remixicon/react";
 
 interface SidebarItem {
@@ -25,9 +26,8 @@ interface SidebarItem {
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { href: "/dashboard", label: "Home", icon: RiHomeLine },
-  { href: "/dashboard/documentos", label: "Documents", icon: RiFileLine },
   { href: "/dashboard/chat", label: "Chat", icon: RiChat3Line },
-  { href: "/dashboard/estadisticas", label: "Statistics", icon: RiBarChartLine },
+  { href: "/dashboard/settings", label: "Settings", icon: RiSettingsLine },
 ];
 
 export default function Sidebar() {
@@ -41,10 +41,6 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   React.useEffect(() => {
-    // Hydrate after mounting so the server-rendered HTML (expanded sidebar)
-    // matches the first client render, avoiding a hydration mismatch. The
-    // persisted preference is applied once hydration completes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setHydrated(true);
   }, []);
   const isCollapsed = isMobile ? !mobileOpen : collapsed;

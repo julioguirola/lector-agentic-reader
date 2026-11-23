@@ -7,8 +7,11 @@ import {
   documents,
   messageChunks,
   messages,
+  databaseDescriptionChunks,
+  dataBases,
 } from "@/db/schema";
 import { embed } from "@/lib/embedder";
+import { DataBaseDescriptionChunkRepository } from "./database-description-chunks";
 
 const MAX_SEARCH_RESULTS = 15;
 
@@ -19,6 +22,12 @@ export type ChunkReference = {
   chunkIndex: number;
   content: string;
   isPrimary: boolean;
+};
+
+export type DatabaseReference = {
+  id: string;
+  name: string | null;
+  description: string;
 };
 
 export type ChatMessageWithChunks = {
@@ -155,15 +164,29 @@ export class ChatRepository {
     };
   }
 
-  static async findContext(
+  /**
+   * Unified context search: finds top 2 documents and top 1 database using
+   * vector similarity, then returns the full content of those documents
+   * and the database reference.
+   */
+  static async findUnifiedContext(
     question: string,
     userId: string,
-  ): Promise<{ context: string; chunks: ChunkReference[] }> {
+  ): Promise<{
+    documents: Array<{
+      id: string;
+      nombre: string;
+      content: string;
+    }>;
+    databases: DatabaseReference[];
+    chunks: ChunkReference[];
+  }> {
     const questionEmbedding = await embed(question, "query");
     const vector = JSON.stringify(questionEmbedding);
     const distance = sql<number>`${chunks.embedding} <=> ${vector}::vector`;
 
-    const nearest = await db
+    // Search document chunks
+    const nearestDocChunks = await db
       .select({
         documentId: chunks.documentId,
         documentName: documents.nombre,
@@ -173,67 +196,158 @@ export class ChatRepository {
       .from(chunks)
       .innerJoin(documents, eq(chunks.documentId, documents.id))
       .where(
-        and(eq(documents.userId, userId), sql`${chunks.embedding} IS NOT NULL`),
+        and(
+          eq(documents.userId, userId),
+          sql`${chunks.embedding} IS NOT NULL`,
+        ),
       )
       .orderBy(distance)
       .limit(MAX_SEARCH_RESULTS);
 
-    if (!nearest.length) {
-      return {
-        context: "No relevant document context was found.",
-        chunks: [],
-      };
+    // Find the top 2 distinct documents
+    const seenDocIds = new Set<string>();
+    const topDocIds: string[] = [];
+    for (const result of nearestDocChunks) {
+      if (!seenDocIds.has(result.documentId)) {
+        seenDocIds.add(result.documentId);
+        topDocIds.push(result.documentId);
+        if (topDocIds.length >= 2) break;
+      }
     }
 
-    const nearestKeys = new Set<string>(
-      nearest.map((result) => `${result.documentId}:${result.chunkIndex}`),
-    );
-    const contextKeys = new Set<string>(
-      nearest.flatMap((result) =>
-        [result.chunkIndex - 1, result.chunkIndex, result.chunkIndex + 1].map(
-          (index) => `${result.documentId}:${index}`,
-        ),
-      ),
-    );
-    const contextConditions = [...contextKeys].map((key) => {
-      const separator = key.lastIndexOf(":");
-      const documentId = key.slice(0, separator);
-      const chunkIndex = Number(key.slice(separator + 1));
-      return and(
-        eq(chunks.documentId, documentId),
-        eq(chunks.chunkIndex, chunkIndex),
-      );
-    });
-
-    const contextRows = await db
+    // Search database description chunks
+    const nearestDbChunks = await db
       .select({
-        id: chunks.id,
-        documentId: chunks.documentId,
-        documentName: documents.nombre,
-        chunkIndex: chunks.chunkIndex,
-        content: chunks.content,
+        dataBaseId: databaseDescriptionChunks.dataBaseId,
+        distance,
       })
-      .from(chunks)
-      .innerJoin(documents, eq(chunks.documentId, documents.id))
-      .where(and(eq(documents.userId, userId), or(...contextConditions)))
-      .orderBy(asc(documents.nombre), asc(chunks.chunkIndex));
+      .from(databaseDescriptionChunks)
+      .innerJoin(
+        dataBases,
+        eq(databaseDescriptionChunks.dataBaseId, dataBases.id),
+      )
+      .where(
+        and(
+          eq(dataBases.userId, userId),
+          sql`${databaseDescriptionChunks.embedding} IS NOT NULL`,
+        ),
+      )
+      .orderBy(distance)
+      .limit(MAX_SEARCH_RESULTS);
 
-    const chunksResult: ChunkReference[] = contextRows.map((row) => ({
-      id: String(row.id),
-      documentId: row.documentId,
-      documentName: row.documentName,
-      chunkIndex: row.chunkIndex,
-      content: row.content,
-      isPrimary: nearestKeys.has(`${row.documentId}:${row.chunkIndex}`),
-    }));
+    // Find the top 1 distinct database
+    const seenDbIds = new Set<string>();
+    const topDbIds: string[] = [];
+    for (const result of nearestDbChunks) {
+      if (!seenDbIds.has(result.dataBaseId)) {
+        seenDbIds.add(result.dataBaseId);
+        topDbIds.push(result.dataBaseId);
+        if (topDbIds.length >= 1) break;
+      }
+    }
+
+    // Fetch full content of top documents
+    const documentsResult: Array<{
+      id: string;
+      nombre: string;
+      content: string;
+    }> = [];
+
+    if (topDocIds.length > 0) {
+      const docRows = await db
+        .select({
+          id: documents.id,
+          nombre: documents.nombre,
+          content: documents.content,
+        })
+        .from(documents)
+        .where(
+          and(
+            eq(documents.userId, userId),
+            or(...topDocIds.map((id) => eq(documents.id, id))),
+          ),
+        );
+
+      for (const row of docRows) {
+        if (row.content) {
+          documentsResult.push({
+            id: row.id,
+            nombre: row.nombre,
+            content: row.content,
+          });
+        }
+      }
+    }
+
+    // Fetch database references for top databases
+    const databasesResult: DatabaseReference[] = [];
+
+    if (topDbIds.length > 0) {
+      const dbRows = await db
+        .select({
+          id: dataBases.id,
+          name: dataBases.name,
+        })
+        .from(dataBases)
+        .where(
+          and(
+            eq(dataBases.userId, userId),
+            or(...topDbIds.map((id) => eq(dataBases.id, id))),
+          ),
+        );
+
+      // Build description from chunks
+      for (const row of dbRows) {
+        const dbChunks = await DataBaseDescriptionChunkRepository.findByDataBaseIdAndUser(
+          row.id,
+          userId,
+        );
+        const description = dbChunks.map((c) => c.content).join("\n");
+        databasesResult.push({
+          id: row.id,
+          name: row.name,
+          description,
+        });
+      }
+    }
+
+    // Build chunk references for the found documents
+    const chunksResult: ChunkReference[] = [];
+    if (topDocIds.length > 0) {
+      const contextConditions = topDocIds.map((docId) =>
+        eq(chunks.documentId, docId),
+      );
+      const contextRows = await db
+        .select({
+          id: chunks.id,
+          documentId: chunks.documentId,
+          documentName: documents.nombre,
+          chunkIndex: chunks.chunkIndex,
+          content: chunks.content,
+        })
+        .from(chunks)
+        .innerJoin(documents, eq(chunks.documentId, documents.id))
+        .where(
+          and(
+            eq(documents.userId, userId),
+            or(...contextConditions),
+          ),
+        )
+        .orderBy(asc(documents.nombre), asc(chunks.chunkIndex));
+
+      chunksResult.push(...contextRows.map((row) => ({
+        id: String(row.id),
+        documentId: row.documentId,
+        documentName: row.documentName,
+        chunkIndex: row.chunkIndex,
+        content: row.content,
+        isPrimary: true,
+      })));
+    }
 
     return {
-      context: chunksResult
-        .map(
-          (row) =>
-            `[Document: ${row.documentName}, section ${row.chunkIndex + 1}]\n${row.content}`,
-        )
-        .join("\n\n"),
+      documents: documentsResult,
+      databases: databasesResult,
       chunks: chunksResult,
     };
   }

@@ -22,7 +22,7 @@ type DatabaseSelection = {
 export function DatabaseManager({
   onDatabaseSelect,
 }: {
-  onDatabaseSelect: (selection: DatabaseSelection) => void;
+  onDatabaseSelect?: (selection: DatabaseSelection) => void;
 }) {
   const [databases, setDatabases] = useState<DatabaseSummary[]>([]);
   const [user, setUser] = useState("");
@@ -98,6 +98,7 @@ export function DatabaseManager({
   }
 
   async function handleSelect(id: string, name: string | null) {
+    if (!onDatabaseSelect) return;
     const result = await getChatForDatabase(id);
     const chatId = result.chatId ?? null;
     onDatabaseSelect({ databaseId: id, databaseName: name, chatId });

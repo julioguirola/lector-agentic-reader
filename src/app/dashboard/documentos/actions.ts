@@ -44,18 +44,19 @@ export async function uploadDocument(_prevState: unknown, formData: FormData) {
         error: "Internal Server Error",
       };
     }
+    logger.error({ error }, "Failed to upload document");
+    return { error: "Could not upload the document" };
   }
 }
 
 export async function deleteUploadedDocument(
   documentId: string,
-  userId: string,
 ) {
   const session = await getSession();
   if (!session) {
     throw new Error("Invalid session");
   }
-  await DocumentRepository.deleteByIdAndUser(documentId, userId);
+  await DocumentRepository.deleteByIdAndUser(documentId, session.userId);
   revalidatePath("/dashboard/documentos");
 }
 

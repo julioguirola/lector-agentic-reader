@@ -11,6 +11,7 @@ import { extractSqlFromText, isReadOnlySql } from "@/lib/sql-safety";
 import OpenAI from "openai";
 import { logger } from "@/lib/logger";
 import { and, desc, eq } from "drizzle-orm";
+import { processAndStoreDatabaseDescription } from "@/lib/database-description";
 
 const MAX_ITERATIONS = 5;
 
@@ -59,17 +60,71 @@ export async function connectDatabase(url: string, name: string | null) {
 
   // Encrypt and save
   const urlEncrypted = encryptDatabaseUrl(trimmedUrl);
+  let database;
   try {
-    const db = await DataBaseRepository.create({
+    database = await DataBaseRepository.create({
       userId: session.userId,
       name: name?.trim() || null,
       urlEncrypted,
     });
-    return { success: true, database: db };
   } catch (error) {
     logger.error({ err: error }, "Failed to save database connection");
     return { error: "Could not save the database connection." };
   }
+
+  // Generate and store database description chunks for vector search
+  try {
+    const connection = new PostgresConnection();
+    await connection.connect(trimmedUrl);
+    const tables = await connection.getSchema();
+    const relationships = await connection.getRelationships();
+
+    const relationshipsDescription = relationships
+      .map(
+        (fk) =>
+          `${fk.sourceTable}.${fk.sourceColumn} → ${fk.targetTable}.${fk.targetColumn}`,
+      )
+      .join("\n");
+
+    const schemaDescription = tables
+      .map(
+        (table) =>
+          `Table: ${table.tableName}\n` +
+          table.columns
+            .map(
+              (col) => {
+                const exactType = col.udtName && col.udtName !== col.dataType
+                  ? `${col.dataType} (PostgreSQL: ${col.udtName})`
+                  : col.dataType;
+                const size = col.characterMaximumLength
+                  ? `, length ${col.characterMaximumLength}`
+                  : col.numericPrecision != null
+                    ? `, precision ${col.numericPrecision}${col.numericScale != null ? `, scale ${col.numericScale}` : ""}`
+                    : "";
+                const constraints = [
+                  col.isNullable ? "NULL" : "NOT NULL",
+                  col.isPrimaryKey ? "PRIMARY KEY" : null,
+                ].filter(Boolean).join(", ");
+                return `  - ${col.columnName} (${exactType}${size ? size : ""}, ${constraints})`;
+              },
+            )
+            .join("\n"),
+      )
+      .join("\n\n");
+
+    await processAndStoreDatabaseDescription({
+      dataBaseId: database.id,
+      schemaDescription,
+      relationshipsDescription,
+    });
+
+    await connection.disconnect();
+  } catch (error) {
+    logger.error({ err: error, databaseId: database.id }, "Failed to generate database description");
+    // Don't fail the connection if description generation fails
+  }
+
+  return { success: true, database };
 }
 
 export async function listDatabases() {
