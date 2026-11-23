@@ -8,22 +8,41 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Stack del proyecto
+## Stack
 
-- **ORM:** Drizzle ORM con PostgreSQL (`drizzle-orm/node-postgres`), instancia expuesta desde `src/db/db.ts` mediante `drizzle(process.env.DATABASE_URL!)`.
-- **Migraciones:** generar siempre con `pnpm run migration:generate --name=<migration name>`. No crear archivos de migración manualmente en `drizzle/`.
-- **Logger:** Pino (`src/lib/logger.ts`), expuesto como `logger`. Usar `logger.info(...)` en lugar de `console.log`.
-- **UI:** Componentes shadcn/ui en `src/components/ui/`, configurados en `components.json` (estilo `base-lyra`, RSC, Tailwind CSS variables, iconos Remix Icon).
+- Next.js 16 (App Router), React 19, React Compiler enabled (`reactCompiler: true`), Tailwind v4, pnpm 12.
+- Package manager: **pnpm** (`packageManager: pnpm@12.18.0`). Use `pnpm`, not `npm`/`yarn`.
+- ORM: Drizzle ORM + PostgreSQL (`pg`); db client at `src/db/db.ts` (`drizzle({ connection: { connectionString: process.env.DATABASE_URL } })`). Schema: `src/db/schema/index.ts`. Migrations live in `drizzle/`.
+- Logger: Pino (`src/lib/logger.ts`) as `logger`. Use `logger.info(...)`, not `console.log`.
+- UI: shadcn/ui (`style: base-lyra`, RSC, Tailwind CSS variables, Remix icons); aliases in `components.json` (`@/components`, `@/lib`, `@/components/ui`, `@/hooks`).
 
-## Convenciones de UI
+## Commands
 
-- Toda la UI nueva o modificada debe ser responsive y funcionar correctamente en móvil, tablet y escritorio.
-- Al trabajar en la UI, no crear nuevos componentes que ya existan en shadcn/ui.
-- Si un componente de shadcn/ui no está agregado al proyecto, instalarlo con `pnpm dlx shadcn@latest add <componente>` antes de usarlo.
-- **Todos los textos visibles de la web deben estar en inglés.** No usar español en strings de interfaz, mensajes de error visibles al usuario, etiquetas, placeholders, ni textos de página. Los mensajes de log del servidor son opcionales pero se recomienda mantenerlos en inglés.
-- El componente que muestra la foto del usuario (`UserAvatar`) debe cachearse con `React.memo` para evitar re-renders innecesarios.
-- **Suspense y Skeleton para componentes asíncronos:** cuando un componente de interfaz de usuario utilice alguna función con `await` (lectura de sesión, consultas a base de datos, Server Actions, etc.), el componente padre donde se utilice debe envolverlo con `<Suspense fallback={<Skeleton ... />} />` y crear un archivo `loading.tsx` por segmento de ruta cuando aplique, para que el usuario nunca vea una pantalla en blanco mientras se resuelven los datos.
+- `pnpm dev` — dev server on http://localhost:3000 (Turbopack)
+- `pnpm build` — production build (`next build`)
+- `pnpm start` — production server (`next start`)
+- `pnpm lint` — ESLint (`eslint-config-next`)
+- `pnpm migration:generate --name=<name>` — generate a Drizzle migration
+- `pnpm migration:migrate` — apply migrations to the database
+- No `test` or `typecheck` script is defined. Typecheck with `pnpm exec tsc --noEmit` if needed.
 
-## Gráficos (Charts)
+## Database
 
-- Cuando vayas a trabajar con gráficos, siempre lee `docs/charts.md` como documentación de referencia antes de escribir código. El proyecto usa Recharts con los componentes de shadcn/ui (`ChartContainer`, `ChartTooltip`, `ChartTooltipContent`, `ChartLegend`, `ChartLegendContent`) definidos en `docs/charts.md`.
+- Local Postgres: `docker-compose.yml` runs `pgvector/pgvector:0.8.7-pg18-trixie` on port 5432 (`lector-db` / `lector-user` / `lector-pw`).
+- `.env*` is gitignored. Create a local `.env` (tracked sample in `.env`) with at least `DATABASE_URL`, `GOOGLE_CLIENT_ID/SECRET`, `SECRET_KEY`, `NEXTAUTH_URL`.
+- Local `DATABASE_URL=postgres://lector-user:lector-pw@localhost:5432/lector-db`.
+- Generate migrations only with `pnpm migration:generate`. Never create migration files by hand in `drizzle/`.
+
+## UI conventions
+
+- All user-visible text in English (no Spanish in UI strings, errors, labels, placeholders).
+- Don't recreate shadcn/ui components that already exist; add missing ones with `pnpm dlx shadcn@latest add <component>`.
+- Wrap `UserAvatar` in `React.memo`.
+- Async UI components: parent wraps with `<Suspense fallback={<Skeleton ... />} />`; add `loading.tsx` per route segment so users never see a blank screen.
+- Charts: Recharts v3 via shadcn `ChartContainer`/`ChartTooltip`/`ChartLegend` from `@/components/ui/chart`; see `docs/charts.md`. Always set `min-h-*`/`aspect-*` on `ChartContainer`.
+
+## Imports & paths
+
+- Path alias `@/*` → `./src/*` (`tsconfig.json`).
+- App Router: `src/app/layout.tsx` + `src/app/page.tsx`; route handlers under `src/app/api/.../route.ts`; Server Actions in `actions.ts` files (body limit 100 MB).
+- Next.js 16 quirks: `cacheComponents: true`, `partialPrefetching: true`, Tailwind loaded via `@tailwindcss/turbopack` loader.
