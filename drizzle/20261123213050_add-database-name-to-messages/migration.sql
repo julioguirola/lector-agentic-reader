@@ -1,0 +1,1 @@
+ALTER TABLE "messages" ADD COLUMN "database_name" text;

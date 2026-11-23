@@ -23,15 +23,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import ResponseMarkdown from "@/components/dashboard/response-markdown";
-import {
-  BarChartDemo,
-} from "@/components/dashboard/estadisticas/bar-chart";
-import {
-  LineChartDemo,
-} from "@/components/dashboard/estadisticas/line-chart";
-import {
-  PieChartDemo,
-} from "@/components/dashboard/estadisticas/pie-chart";
+import { BarChartDemo } from "@/components/dashboard/estadisticas/bar-chart";
+import { LineChartDemo } from "@/components/dashboard/estadisticas/line-chart";
+import { PieChartDemo } from "@/components/dashboard/estadisticas/pie-chart";
 type ChatSummary = { id: string; title: string };
 
 type ChunkSummary = {
@@ -53,6 +47,7 @@ export type ChatMessage = {
   answer: string;
   createdAt: Date;
   chunks: ChunkSummary[];
+  databaseName?: string | null;
   tableData?: Record<string, unknown>[];
   chartData?: ChartDataPayload | null;
   source?: "documents" | "database" | "both" | "none";
@@ -62,46 +57,52 @@ export type ChatMessage = {
   pending?: boolean;
 };
 
-function ContextChunks({ chunks }: { chunks: ChunkSummary[] }) {
-  if (!chunks.length) return null;
+function ContextChunks({
+  chunks,
+  databaseName,
+}: {
+  chunks: ChunkSummary[];
+  databaseName?: string | null;
+}) {
+  if (!chunks.length && !databaseName) return null;
+
+  // Unique document names used in this response
+  const documentNames = Array.from(
+    new Set(chunks.map((chunk) => chunk.documentName)),
+  ).filter(Boolean);
 
   return (
     <details className="mt-2 w-full border rounded-md border-border p-2 text-sm">
-      <summary
-        className="cursor-pointer list-item font-medium text-foreground hover:underline selection:bg-primary selection:text-primary-foreground"
-      >
-        Show document context ({chunks.length} section{
-          chunks.length !== 1 ? "s" : ""
-        } used)
+      <summary className="cursor-pointer list-item font-medium text-foreground hover:underline selection:bg-primary selection:text-primary-foreground">
+        Sources used
       </summary>
       <div className="mt-2 space-y-2">
-        {[...chunks]
-          .sort(
-            (a, b) =>
-              BigInt(a.id) < BigInt(b.id)
-                ? -1
-                : BigInt(a.id) > BigInt(b.id)
-                  ? 1
-                  : 0,
-          )
-          .map((chunk) => (
-            <div
-              key={`${chunk.documentId}-${chunk.chunkIndex}`}
-              className={`p-2 rounded border ${chunk.isPrimary ? "border-primary bg-primary/10" : "border-border bg-muted"}`}
-            >
-              <p className="flex items-center gap-1 text-[0.75em] leading-4 text-muted-foreground truncate">
-                {chunk.isPrimary && (
-                  <span className="mr-1 text-[0.65em] px-1.5 py-0.5 rounded bg-primary text-primary-foreground text-xs font-medium">
-                    Principal
-                  </span>
-                )}
-                {chunk.documentName} &middot; section {chunk.chunkIndex + 1}
-              </p>
-              <p className="mt-1 text-[0.85em] leading-5 text-foreground">
-                {chunk.content}
-              </p>
+        {documentNames.length > 0 && (
+          <div>
+            <p className="text-[0.75em] leading-4 text-muted-foreground mb-1">
+              Documents
+            </p>
+            <ul className="space-y-1 text-[0.85em] leading-5 text-foreground">
+              {documentNames.map((name) => (
+                <li key={name} className="flex items-center gap-1">
+                  <RiFileTextLine className="size-3.5 text-muted-foreground" />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {databaseName && (
+          <div className="border-t pt-2">
+            <p className="text-[0.75em] leading-4 text-muted-foreground mb-1">
+              Database
+            </p>
+            <div className="flex items-center gap-1 text-[0.85em] leading-5 text-foreground">
+              <RiDatabase2Line className="size-3.5 text-muted-foreground" />
+              {databaseName}
             </div>
-          ))}
+          </div>
+        )}
       </div>
     </details>
   );
@@ -130,9 +131,7 @@ function MessageCharts({
     <div className="grid gap-6">
       <Card className="h-full">
         <CardHeader>
-          <CardTitle className="text-sm">
-            {chartData.title} (Bar)
-          </CardTitle>
+          <CardTitle className="text-sm">{chartData.title} (Bar)</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <BarChartDemo data={chartData} />
@@ -141,9 +140,7 @@ function MessageCharts({
 
       <Card className="h-full">
         <CardHeader>
-          <CardTitle className="text-sm">
-            {chartData.title} (Line)
-          </CardTitle>
+          <CardTitle className="text-sm">{chartData.title} (Line)</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <LineChartDemo
@@ -161,9 +158,7 @@ function MessageCharts({
 
       <Card className="h-full">
         <CardHeader>
-          <CardTitle className="text-sm">
-            {chartData.title} (Pie)
-          </CardTitle>
+          <CardTitle className="text-sm">{chartData.title} (Pie)</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <PieChartDemo
@@ -220,10 +215,7 @@ function MessageTable({
           </thead>
           <tbody>
             {tableData.map((row, rowIndex) => (
-              <tr
-                key={rowIndex}
-                className="border-b border-border/50"
-              >
+              <tr key={rowIndex} className="border-b border-border/50">
                 {keys.map((key) => (
                   <td
                     key={key}
@@ -377,7 +369,7 @@ export default function ChatWorkspace({
   const selectedMessage = messages.find((m) => m.id === selectedMessageId);
 
   return (
-    <div className="grid min-h-[600px] gap-4 overflow-y-auto lg:grid-cols-[240px_1fr] lg:grid-rows-[1fr_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[240px_1fr] lg:grid-rows-[minmax(360px,auto)_minmax(0,1fr)]">
       <Card className="h-fit lg:row-span-2">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3">
           <CardTitle>Chats</CardTitle>
@@ -414,7 +406,7 @@ export default function ChatWorkspace({
         </CardContent>
       </Card>
 
-      <Card className="flex flex-col lg:col-start-2 lg:row-start-1">
+      <Card className="flex min-h-[360px] flex-col lg:col-start-2 lg:row-start-1">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 sm:px-6">
           <CardTitle>
             {activeChatId
@@ -426,8 +418,8 @@ export default function ChatWorkspace({
             New chat
           </Button>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
-          <div className="flex-1 space-y-4 pr-2">
+        <CardContent className="flex min-h-0 flex-col gap-4 p-4 sm:p-6">
+          <div className="max-h-[500px] min-h-32 space-y-4 overflow-y-auto pr-2 lg:max-h-[700px]">
             {loadingChatId ? (
               <div
                 className="space-y-4"
@@ -445,8 +437,8 @@ export default function ChatWorkspace({
                   Ask a question about your ERP
                 </p>
                 <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
-                  Answers come from your documents and connected database,
-                  with tables and charts.
+                  Answers come from your documents and connected database, with
+                  tables and charts.
                 </p>
               </div>
             ) : (
@@ -484,11 +476,16 @@ export default function ChatWorkspace({
                             </span>
                           </div>
                         )}
-                        <ContextChunks chunks={message.chunks} />
+                        <ContextChunks
+                          chunks={message.chunks}
+                          databaseName={message.databaseName}
+                        />
                       </div>
                     )}
                     {message.rowCount != null && (
-                      <div className="hidden">{message.rows?.length ?? 0} row(s) returned</div>
+                      <div className="hidden">
+                        {message.rows?.length ?? 0} row(s) returned
+                      </div>
                     )}
                   </div>
                 </div>
@@ -499,7 +496,7 @@ export default function ChatWorkspace({
           {error && <p className="text-xs text-destructive">{error}</p>}
           <form
             onSubmit={submitQuestion}
-            className="flex items-end gap-2 border-t border-border pt-4"
+            className="sticky bottom-0 flex items-end gap-2 border-t border-border bg-card pt-4"
           >
             <Textarea
               value={question}
@@ -530,13 +527,14 @@ export default function ChatWorkspace({
         <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
           {selectedMessage ? (
             <div className="space-y-6">
-              {selectedMessage.tableData && selectedMessage.tableData.length > 0 && (
-                <MessageTable
-                  tableData={selectedMessage.tableData}
-                  selectedMessageId={selectedMessageId}
-                  messageId={selectedMessage.id}
-                />
-              )}
+              {selectedMessage.tableData &&
+                selectedMessage.tableData.length > 0 && (
+                  <MessageTable
+                    tableData={selectedMessage.tableData}
+                    selectedMessageId={selectedMessageId}
+                    messageId={selectedMessage.id}
+                  />
+                )}
               {selectedMessage.chartData && (
                 <MessageCharts
                   chartData={selectedMessage.chartData}
@@ -544,26 +542,19 @@ export default function ChatWorkspace({
                   messageId={selectedMessage.id}
                 />
               )}
-              {selectedMessage.sql && (
-                <div className="border rounded-md border-border bg-background/50 p-3">
-                  <div className="flex items-center gap-2 mb-2">
-                    <RiDatabase2Line className="size-3 text-muted-foreground" />
-                    <span className="text-xs font-medium text-muted-foreground">SQL query</span>
-                  </div>
-                  <pre className="text-xs text-foreground break-all p-2 bg-muted rounded border border-border/50 overflow-x-auto">
-                    {selectedMessage.sql}
-                  </pre>
-                </div>
-              )}
-              {!selectedMessage.tableData && !selectedMessage.chartData && !selectedMessage.sql && (
+              {!selectedMessage.tableData && !selectedMessage.chartData && (
                 <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
-                  <p className="text-sm">No structured data available for this response.</p>
+                  <p className="text-sm">
+                    No structured data available for this response.
+                  </p>
                 </div>
               )}
             </div>
           ) : (
             <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
-              <p className="text-sm">Select a message to view its table and charts.</p>
+              <p className="text-sm">
+                Select a message to view its table and charts.
+              </p>
             </div>
           )}
         </CardContent>

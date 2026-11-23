@@ -25,6 +25,7 @@ export const messages = pgTable(
     rows: jsonb("rows"),
     rowCount: integer("row_count"),
     source: text("source"),
+    databaseName: text("database_name"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

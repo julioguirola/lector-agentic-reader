@@ -56,15 +56,21 @@ export async function getChatMessages(chatId: string) {
 
 export async function sendChatMessage(chatId: string | null, question: string) {
   const session = await getSession();
+  const userId = session?.userId;
   const trimmedQuestion = question.trim();
 
+  logger.info({ chatId, userId, questionLength: trimmedQuestion.length }, "[chat] sendChatMessage called");
+
   if (!session) {
+    logger.warn({}, "[chat] session expired");
     return { error: "Your session has expired." };
   }
   if (!trimmedQuestion) {
+    logger.warn({}, "[chat] empty question");
     return { error: "Write a question before sending it." };
   }
   if (trimmedQuestion.length > 4000) {
+    logger.warn({ length: trimmedQuestion.length }, "[chat] question too long");
     return { error: "Questions must be 4,000 characters or fewer." };
   }
 
@@ -72,25 +78,37 @@ export async function sendChatMessage(chatId: string | null, question: string) {
     ? await ChatRepository.findByIdAndUser(chatId, session.userId)
     : null;
   if (chatId && !chat) {
+    logger.warn({ chatId, userId }, "[chat] chat not found");
     return { error: "Chat not found." };
   }
   if (!chat) {
+    logger.info({ userId }, "[chat] creating new chat");
     chat = await ChatRepository.create(session.userId, trimmedQuestion);
-  }
-  if (!chat) {
-    return { error: "Could not create the chat." }
+    if (!chat) {
+      logger.error({ userId }, "[chat] failed to create chat");
+      return { error: "Could not create the chat." }
+    }
+    logger.info({ chatId: chat.id, userId }, "[chat] new chat created");
+  } else {
+    logger.info({ chatId: chat.id, userId }, "[chat] using existing chat");
   }
 
   // Step 1: Unified vector search - top 2 documents + top 1 database
+  logger.info({ chatId: chat.id, userId: session.userId, question: trimmedQuestion }, "[chat] step 1: unified vector search started");
+
   const { documents, databases, chunks } =
     await ChatRepository.findUnifiedContext(
       trimmedQuestion,
       session.userId,
     );
 
+  logger.info({ chatId: chat.id, documentsFound: documents.length, databasesFound: databases.length, chunksFound: chunks.length, documentNames: documents.map((d) => d.nombre), databaseNames: databases.map((d) => d.name) }, "[chat] step 1: unified vector search completed");
+
   // Step 2: Determine if we have any sources
   const hasDocuments = documents.length > 0;
   const hasDatabases = databases.length > 0;
+
+  logger.info({ chatId: chat.id, hasDocuments, hasDatabases }, "[chat] step 2: source availability");
 
   if (!hasDocuments && !hasDatabases) {
     const message = await ChatRepository.addQAMessage(
@@ -107,6 +125,8 @@ export async function sendChatMessage(chatId: string | null, question: string) {
 
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/chat");
+
+    logger.info({ chatId: chat.id, messageId: message.id }, "[chat] no sources, returned default message");
 
     return {
       chat: { id: chat.id, title: chat.title },
@@ -133,6 +153,8 @@ export async function sendChatMessage(chatId: string | null, question: string) {
       { role: "assistant", content: message.answer },
     ]);
 
+  logger.info({ chatId: chat.id, previousMessagesCount: previousMessages.length, historyMessagesCount: historyMessages.length }, "[chat] history loaded");
+
   const openai = new OpenAI({
     baseURL: process.env.NVIDIA_BASE_URL,
     apiKey: process.env.NVIDIA_API_KEY,
@@ -149,6 +171,8 @@ export async function sendChatMessage(chatId: string | null, question: string) {
       .join("\n\n---\n\n");
   }
 
+  logger.info({ chatId: chat.id, hasDocuments, documentContextLength: documentContext.length, documents: documents.map((d) => ({ id: d.id, nombre: d.nombre, contentLength: d.content.length })) }, "[chat] step 3: document context built");
+
   let databaseContext = "";
   let selectedDatabaseId: string | null = null;
   let selectedDatabaseName: string | null = null;
@@ -158,6 +182,8 @@ export async function sendChatMessage(chatId: string | null, question: string) {
     selectedDatabaseName = db.name;
     databaseContext = `Database: ${db.name ?? "Unnamed database"}\n\nDescription:\n${db.description}`;
   }
+
+  logger.info({ chatId: chat.id, hasDatabases, selectedDatabaseId, selectedDatabaseName, databaseContextLength: databaseContext.length }, "[chat] step 3: database context built");
 
   // Step 4: If we have a database, run the SQL agent cycle
   let dbResult: {
@@ -169,6 +195,7 @@ export async function sendChatMessage(chatId: string | null, question: string) {
   } | null = null;
 
   if (selectedDatabaseId) {
+    logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, databaseName: selectedDatabaseName }, "[chat] step 4: SQL agent cycle started");
     const database = await DataBaseRepository.findByIdAndUser(
       selectedDatabaseId,
       session.userId,
@@ -187,6 +214,8 @@ export async function sendChatMessage(chatId: string | null, question: string) {
           await connection.connect(connectionString);
           const tables = await connection.getSchema();
           const relationships = await connection.getRelationships();
+
+          logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, tablesCount: tables.length, relationshipsCount: relationships.length }, "[chat] step 4: database schema loaded");
 
           const relationshipsDescription = relationships
             .map(
@@ -229,6 +258,7 @@ export async function sendChatMessage(chatId: string | null, question: string) {
           let finalRowCount = 0;
 
           for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
+            logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, iteration, maxIterations: MAX_ITERATIONS }, "[chat] step 4: SQL agent iteration");
             const systemPrompt = `
 You are a PostgreSQL expert. Your task is to generate a SINGLE read-only SELECT query that answers the user's question.
 
@@ -276,6 +306,8 @@ ${trimmedQuestion}
               completion.choices[0]?.message?.content?.trim() || "";
             const sql: string = extractSqlFromText(rawSql) || rawSql.trim();
 
+            logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, iteration, sql }, "[chat] step 4: SQL generated");
+
             if (lastSql !== null && sql === lastSql) {
               lastError = `The model keeps generating the same failing query. Stopping. Last SQL:\n${sql}`;
               break;
@@ -294,6 +326,8 @@ ${trimmedQuestion}
               const { rows, rowCount } = await connection.executeReadOnlyQuery(sql);
               finalRows = rows;
               finalRowCount = rowCount;
+
+              logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, iteration, sql, rowsCount: rows.length, rowCount }, "[chat] step 4: SQL executed");
 
               if (rows.length === 0) {
                 lastError = "The query returned no rows. Try a different approach.";
@@ -322,6 +356,8 @@ ${trimmedQuestion}
                 validationCompletion.choices[0]?.message?.content?.trim() || "";
 
               if (/^YES/i.test(validationResult)) {
+                logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, iteration, sql }, "[chat] step 4: SQL validation passed");
+
                 // Generate final answer from SQL results
                 const answerCompletion = await openai.chat.completions.create({
                   model: process.env.PRIMARY_MODEL!,
@@ -350,6 +386,7 @@ ${trimmedQuestion}
                   rows: finalRows ?? undefined,
                   rowCount: finalRowCount,
                 };
+                logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, iteration, answerLength: answer.length }, "[chat] step 4: SQL answer generated");
                 break;
               }
 
@@ -358,6 +395,8 @@ ${trimmedQuestion}
               const pgError = error as { code?: string; message?: string } | undefined;
               const errorCode = pgError?.code ?? null;
               lastError = error instanceof Error ? error.message : String(error);
+
+              logger.error({ chatId: chat.id, databaseId: selectedDatabaseId, iteration, error: lastError, errorCode }, "[chat] step 4: SQL iteration error");
 
               if (lastErrorCode !== null && errorCode === lastErrorCode) {
                 lastError = `The model keeps failing with the same database error (${errorCode}). Stopping.`;
@@ -373,7 +412,11 @@ ${trimmedQuestion}
     }
   }
 
+  logger.info({ chatId: chat.id, databaseId: selectedDatabaseId, hasDbResult: dbResult !== null, sql: dbResult?.sql, rowCount: dbResult?.rowCount }, "[chat] step 4: SQL agent cycle completed");
+
   // Step 5: Generate the unified response using both document context and DB results
+  logger.info({ chatId: chat.id, hasDocuments, hasDatabases, hasDbResult: dbResult !== null, documentContextLength: documentContext.length, databaseContextLength: databaseContext.length }, "[chat] step 5: unified response generation started");
+
   const response = await generateUnifiedResponse({
     openai,
     question: trimmedQuestion,
@@ -384,6 +427,8 @@ ${trimmedQuestion}
     dbResult,
     historyMessages,
   });
+
+  logger.info({ chatId: chat.id, answerLength: response.answer.length, source: response.source, hasTableData: !!response.tableData, hasChartData: !!response.chartData, hasSql: !!response.sql }, "[chat] step 5: unified response generated");
 
   // Step 6: Save the message
   const message = await ChatRepository.addQAMessage(
@@ -398,11 +443,16 @@ ${trimmedQuestion}
       rows: response.rows,
       rowCount: response.rowCount,
       source: response.source,
+      databaseName: selectedDatabaseName,
     },
   );
 
+  logger.info({ chatId: chat.id, messageId: message.id, source: response.source }, "[chat] step 6: message saved");
+
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/chat");
+
+  logger.info({ chatId: chat.id, messageId: message.id, source: response.source }, "[chat] sendChatMessage completed");
 
   return {
     chat: { id: chat.id, title: chat.title },
@@ -444,6 +494,7 @@ async function generateUnifiedResponse({
   } | null;
   historyMessages: { role: "user" | "assistant"; content: string }[];
 }): Promise<ChatResponse> {
+  logger.info({ questionLength: question.length, hasDocuments, hasDatabases, documentContextLength: documentContext.length, databaseContextLength: databaseContext.length, historyMessagesCount: historyMessages.length, hasDbResult: dbResult !== null }, "[chat] generateUnifiedResponse called");
   const systemPrompt = `
 You are an expert conversational analytics assistant for ERP systems. Your job is to answer user questions using information from uploaded documents and/or a connected database.
 
@@ -497,6 +548,8 @@ Be meticulous. Do not hallucinate. If no data is available for charts, set chart
   const rawContent =
     completion.choices[0]?.message?.content?.trim() || "";
 
+  logger.info({ model: process.env.PRIMARY_MODEL, rawContentLength: rawContent.length, rawContentPreview: rawContent.slice(0, 200) }, "[chat] generateUnifiedResponse: OpenAI response received");
+
   // Try to parse JSON from the response
   let parsed: ChatResponse;
   try {
@@ -504,7 +557,9 @@ Be meticulous. Do not hallucinate. If no data is available for charts, set chart
     const jsonMatch = rawContent.match(/```(?:json)?\s*\n([\s\S]*?)\n```/i);
     const jsonStr = jsonMatch ? jsonMatch[1] : rawContent;
     parsed = JSON.parse(jsonStr);
+    logger.info({ source: parsed.source, hasTableData: !!parsed.tableData, hasChartData: !!parsed.chartData, hasSql: !!parsed.sql }, "[chat] generateUnifiedResponse: JSON parsed successfully");
   } catch {
+    logger.warn({ rawContentLength: rawContent.length }, "[chat] generateUnifiedResponse: JSON parse failed, using fallback");
     // Fallback: wrap the raw text as an answer
     parsed = {
       answer: rawContent,
@@ -532,6 +587,8 @@ Be meticulous. Do not hallucinate. If no data is available for charts, set chart
     parsed.rows = dbResult.rows;
     parsed.rowCount = dbResult.rowCount;
   }
+
+  logger.info({ source: parsed.source, answerLength: parsed.answer.length, hasTableData: !!parsed.tableData, hasChartData: !!parsed.chartData, hasSql: !!parsed.sql }, "[chat] generateUnifiedResponse completed");
 
   return parsed;
 }

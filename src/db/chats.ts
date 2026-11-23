@@ -41,6 +41,7 @@ export type ChatMessageWithChunks = {
   rows: Record<string, unknown>[] | undefined;
   rowCount: number | undefined;
   source: string | undefined;
+  databaseName: string | null;
   chunks: ChunkReference[];
 };
 
@@ -94,6 +95,7 @@ export class ChatRepository {
         rows: messages.rows,
         rowCount: messages.rowCount,
         source: messages.source,
+        databaseName: messages.databaseName,
         chunkId: messageChunks.chunkId,
         chunkDocumentId: chunks.id,
         documentName: documents.nombre,
@@ -123,6 +125,7 @@ export class ChatRepository {
           rows: row.rows as Record<string, unknown>[] | undefined,
           rowCount: row.rowCount ?? undefined,
           source: row.source ?? undefined,
+          databaseName: row.databaseName ?? null,
           chunks: [],
         };
         byMessage.set(row.id, message);
@@ -154,6 +157,7 @@ export class ChatRepository {
       rows?: Record<string, unknown>[] | null;
       rowCount?: number | null;
       source?: string | null;
+      databaseName?: string | null;
     },
   ) {
     const [message] = await db
@@ -168,6 +172,7 @@ export class ChatRepository {
         rows: structuredData?.rows ?? null,
         rowCount: structuredData?.rowCount ?? null,
         source: structuredData?.source ?? null,
+        databaseName: structuredData?.databaseName ?? null,
       })
       .returning({
         id: messages.id,
@@ -180,6 +185,7 @@ export class ChatRepository {
         rows: messages.rows,
         rowCount: messages.rowCount,
         source: messages.source,
+        databaseName: messages.databaseName,
       });
 
     if (chunks.length) {
@@ -208,6 +214,7 @@ export class ChatRepository {
       rows: message.rows as Record<string, unknown>[] | null,
       rowCount: message.rowCount,
       source: message.source,
+      databaseName: message.databaseName,
       chunks,
     };
   }
