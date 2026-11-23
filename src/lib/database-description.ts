@@ -3,10 +3,7 @@ import OpenAI from "openai";
 
 import { DataBaseDescriptionChunkRepository } from "@/db/database-description-chunks";
 import { logger } from "@/lib/logger";
-import {
-  ProcessingEvent,
-  STEP_LABELS,
-} from "@/lib/processing-progress";
+import { ProcessingEvent, STEP_LABELS } from "@/lib/processing-progress";
 
 const textSplitter = new RecursiveCharacterTextSplitter({
   chunkSize: 1000,
@@ -23,6 +20,7 @@ Based only on these table names, produce a detailed description of the likely da
 - If a table name could be interpreted as sensitive, describe it generically as a business record table without speculating on specific content.
 - Do not infer or mention personal data, financial secrets, credentials, or any PII (personally identifiable information).
 - Use only professional, business-appropriate terminology.
+- Be self-contained and information-dense, so it can be used for semantic search and retrieval.
 
 Write in English. Be thorough but acknowledge that this is an inference from table names only.
 

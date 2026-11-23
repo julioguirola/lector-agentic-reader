@@ -51,6 +51,7 @@ Cover, at a minimum:
 - CRITICAL: Do NOT generate any content that could be rejected by content safety screening. This includes, but is not limited to: sexually explicit content, violence, hate speech, harassment, dangerous activities, illegal acts, or personal sensitive data. Keep all descriptions strictly technical, neutral, and focused on database structure only.
 - If a table name could be interpreted as sensitive, describe it generically as a business record table without speculating on specific content.
 - Do not infer or mention personal data, financial secrets, credentials, or any PII (personally identifiable information).
+- Be self-contained and information-dense, so it can be used for semantic search and retrieval.
 
 Write in English. Be exhaustive and detailed. The description will be used to index this image in a knowledge base, so it must be self-contained and information-dense.`;
 
