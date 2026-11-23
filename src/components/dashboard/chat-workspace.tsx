@@ -377,8 +377,8 @@ export default function ChatWorkspace({
   const selectedMessage = messages.find((m) => m.id === selectedMessageId);
 
   return (
-    <div className="grid h-[calc(100dvh-11rem)] min-h-225 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <Card className="h-fit">
+    <div className="grid min-h-[600px] gap-4 overflow-y-auto lg:grid-cols-[240px_1fr] lg:grid-rows-[auto_minmax(0,1fr)]">
+      <Card className="h-fit lg:row-span-2">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3">
           <CardTitle>Chats</CardTitle>
           <Button
@@ -414,7 +414,7 @@ export default function ChatWorkspace({
         </CardContent>
       </Card>
 
-      <Card className="flex h-full min-h-0 flex-col">
+      <Card className="flex flex-col lg:col-start-2 lg:row-start-1">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 sm:px-6">
           <CardTitle>
             {activeChatId
@@ -426,8 +426,8 @@ export default function ChatWorkspace({
             New chat
           </Button>
         </CardHeader>
-        <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-2">
+        <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+          <div className="flex-1 space-y-4 pr-2">
             {loadingChatId ? (
               <div
                 className="space-y-4"
@@ -523,11 +523,11 @@ export default function ChatWorkspace({
       </Card>
 
       {/* Right panel: selected message details (table + charts) */}
-      <Card className="flex h-full min-h-0 flex-col">
+      <Card className="flex flex-col lg:col-start-2 lg:row-start-2">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 sm:px-6">
           <CardTitle className="text-sm">Response details</CardTitle>
         </CardHeader>
-        <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6 overflow-y-auto">
+        <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
           {selectedMessage ? (
             <div className="space-y-6">
               {selectedMessage.tableData && selectedMessage.tableData.length > 0 && (
