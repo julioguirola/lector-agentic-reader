@@ -54,23 +54,31 @@ export async function POST(request: Request): Promise<Response> {
           emit(event);
         });
 
-        emit({
-          step: "completed",
-          status: "done",
-          message: "Database connected and processed.",
-          progress: 100,
-          result,
-        });
-        controller.close();
+        try {
+          emit({
+            step: "completed",
+            status: "done",
+            message: "Database connected and processed.",
+            progress: 100,
+            result,
+          });
+          controller.close();
+        } catch {
+          // El stream ya fue cerrado por el cliente; no hay nada más que enviar.
+        }
       } catch (error) {
         logger.error({ error }, "Database processing stream failed");
-        emit({
-          step: "error",
-          status: "error",
-          message:
-            error instanceof Error ? error.message : "Processing failed.",
-        });
-        controller.error(error);
+        try {
+          emit({
+            step: "error",
+            status: "error",
+            message:
+              error instanceof Error ? error.message : "Processing failed.",
+          });
+          controller.error(error);
+        } catch {
+          // El stream ya fue cerrado por el cliente; no hay nada más que enviar.
+        }
       }
     },
   });

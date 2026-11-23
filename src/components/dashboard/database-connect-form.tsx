@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,33 @@ export function DatabaseConnectForm() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Si el stream de conexión nunca termina (servidor que no cierra el SSE,
+  // timeout de red, etc.), isProcessing quedaría atascado en true y el botón
+  // se quedaría deshabilitado para siempre. Este watchdog lo resetea tras un
+  // tiempo razonable para que el usuario pueda reintentar.
+  const WATCHDOG_MS = 300_000; // 5 minutos
+
+  function clearWatchdog() {
+    if (watchdogRef.current) {
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  }
+
+  function resetProcessing() {
+    clearWatchdog();
+    setIsProcessing(false);
+  }
+
+  function startWatchdog() {
+    clearWatchdog();
+    watchdogRef.current = setTimeout(() => {
+      setError("La conexión tardó demasiado. Inténtalo de nuevo.");
+      resetProcessing();
+    }, WATCHDOG_MS);
+  }
 
   function buildConnectionUrl(): string {
     return `postgresql://${user}:${encodeURIComponent(password)}@${host}:${port}/${database}`;
@@ -41,7 +68,12 @@ export function DatabaseConnectForm() {
 
     setIsProcessing(true);
     setProcessingKey((key) => key + 1);
+    startWatchdog();
   }
+
+  useEffect(() => {
+    return () => clearWatchdog();
+  }, []);
 
   return (
     <Card>
@@ -135,17 +167,31 @@ export function DatabaseConnectForm() {
         </form>
 
         {isProcessing && (
-          <ProcessingStream
-            key={processingKey}
-            actionUrl="/api/database-processing"
-            buildFormData={() => {
-              const formData = new FormData();
-              formData.append("url", buildConnectionUrl());
-              formData.append("name", name);
-              return formData;
-            }}
-            title="Processing database connection"
+          <>
+            <Button
+              type="button"
+              onClick={() => {
+                resetProcessing();
+                setProcessingKey((key) => key + 1);
+              }}
+              variant="outline"
+              size="sm"
+              className="w-full"
+            >
+              Cancelar
+            </Button>
+            <ProcessingStream
+              key={processingKey}
+              actionUrl="/api/database-processing"
+              buildFormData={() => {
+                const formData = new FormData();
+                formData.append("url", buildConnectionUrl());
+                formData.append("name", name);
+                return formData;
+              }}
+              title="Processing database connection"
             onComplete={() => {
+              clearWatchdog();
               setIsProcessing(false);
               setSuccess("Database connected successfully.");
               setUser("");
@@ -157,11 +203,13 @@ export function DatabaseConnectForm() {
               router.refresh();
             }}
             onError={(message) => {
+              clearWatchdog();
               setIsProcessing(false);
               setError(message);
               setProcessingKey((key) => key + 1);
             }}
           />
+            </>
         )}
 
         {error && <p className="text-xs text-destructive">{error}</p>}

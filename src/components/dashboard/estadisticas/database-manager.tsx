@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -41,9 +41,37 @@ export function DatabaseManager({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Si el stream de conexión nunca termina (servidor que no cierra el SSE,
+  // timeout de red, etc.), isProcessing quedaría atascado en true y el botón
+  // se quedaría deshabilitado para siempre. Este watchdog lo resetea tras un
+  // tiempo razonable para que el usuario pueda reintentar.
+  const WATCHDOG_MS = 300_000; // 5 minutos
+
+  function clearWatchdog() {
+    if (watchdogRef.current) {
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  }
+
+  function resetProcessing() {
+    clearWatchdog();
+    setIsProcessing(false);
+  }
+
+  function startWatchdog() {
+    clearWatchdog();
+    watchdogRef.current = setTimeout(() => {
+      setError("La conexión tardó demasiado. Inténtalo de nuevo.");
+      resetProcessing();
+    }, WATCHDOG_MS);
+  }
 
   useEffect(() => {
     loadDatabases();
+    return () => clearWatchdog();
   }, []);
 
   async function loadDatabases() {
@@ -72,6 +100,7 @@ export function DatabaseManager({
 
     setIsProcessing(true);
     setProcessingKey((key) => key + 1);
+    startWatchdog();
   }
 
   async function handleDelete(id: string) {
@@ -186,18 +215,32 @@ export function DatabaseManager({
           </form>
 
           {isProcessing && (
-            <ProcessingStream
-              key={processingKey}
-              actionUrl="/api/database-processing"
-              buildFormData={() => {
-                const formData = new FormData();
-                formData.append("url", buildConnectionUrl());
-                formData.append("name", name);
-                return formData;
-              }}
-              title="Processing database connection"
-              onComplete={(result) => {
-                setIsProcessing(false);
+            <>
+              <Button
+                type="button"
+                onClick={() => {
+                  resetProcessing();
+                  setProcessingKey((key) => key + 1);
+                }}
+                variant="outline"
+                size="sm"
+                className="w-full"
+              >
+                Cancelar
+              </Button>
+              <ProcessingStream
+                key={processingKey}
+                actionUrl="/api/database-processing"
+                buildFormData={() => {
+                  const formData = new FormData();
+                  formData.append("url", buildConnectionUrl());
+                  formData.append("name", name);
+                  return formData;
+                }}
+                title="Processing database connection"
+                onComplete={(result) => {
+                  clearWatchdog();
+                  setIsProcessing(false);
                 const descriptionProcessed =
                   result &&
                   typeof result === "object" &&
@@ -221,11 +264,13 @@ export function DatabaseManager({
                 loadDatabases();
               }}
               onError={(message) => {
+                clearWatchdog();
                 setIsProcessing(false);
                 setError(message);
                 setProcessingKey((key) => key + 1);
               }}
             />
+            </>
           )}
 
           {error && <p className="text-xs text-destructive">{error}</p>}

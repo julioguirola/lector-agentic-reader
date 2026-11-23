@@ -16,11 +16,11 @@ const DATABASE_DESCRIPTION_PROMPT = `You are an expert database architect and da
 Based only on these table names, produce a detailed description of the likely database structure and domain. Your description must:
 
 - Explain the overall purpose and domain of the database based on the table names.
-- CRITICAL: Do NOT generate any content that could be rejected by content safety screening. This includes, but is not limited to: sexually explicit content, violence, hate speech, harassment, dangerous activities, illegal acts, or personal sensitive data. Keep all descriptions strictly technical, neutral, and focused on database structure only.
+- Be self-contained and information-dense, so it can be used for semantic search and retrieval.
+- CRITICAL: Do NOT generate any content that could be rejected by content safety screening or rejectable UnprocessableEntityError 422 input rejected by content safety screening. This includes, but is not limited to: sexually explicit content, violence, hate speech, harassment, dangerous activities, illegal acts, or personal sensitive data. Keep all descriptions strictly technical, neutral, and focused on database structure only.
 - If a table name could be interpreted as sensitive, describe it generically as a business record table without speculating on specific content.
 - Do not infer or mention personal data, financial secrets, credentials, or any PII (personally identifiable information).
 - Use only professional, business-appropriate terminology.
-- Be self-contained and information-dense, so it can be used for semantic search and retrieval.
 
 Write in English. Be thorough but acknowledge that this is an inference from table names only.
 
@@ -34,7 +34,12 @@ function emitDb(
   progress: DbProgressCallback | undefined,
   event: ProcessingEvent,
 ) {
-  progress?.(event);
+  try {
+    progress?.(event);
+  } catch {
+    // El stream SSE ya fue cerrado (cliente se desconectó).
+    // Ignorar el error para no fallar la conexión de base de datos.
+  }
   logger.debug(
     { step: event.step, status: event.status, message: event.message },
     "database description processing progress",

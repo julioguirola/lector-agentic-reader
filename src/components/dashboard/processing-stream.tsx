@@ -147,6 +147,11 @@ export function ProcessingStream({
 
       if (!signal.aborted) {
         setStreaming(false);
+        // Si el stream de SSE terminó sin un evento explícito de "completed"
+        // o "error" (por ejemplo, el servidor cerró la conexión sin notificar),
+        // notificamos al padre con onComplete para que pueda resetear su estado
+        // de procesamiento y habilitar el botón de nuevo.
+        onComplete?.(null);
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;

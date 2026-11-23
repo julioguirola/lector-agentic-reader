@@ -15,7 +15,12 @@ function emit(
   progress: DbConnectionProgress | undefined,
   event: ProcessingEvent,
 ) {
-  progress?.(event);
+  try {
+    progress?.(event);
+  } catch {
+    // El stream SSE ya fue cerrado (cliente se desconectó).
+    // Ignorar el error para no fallar la conexión de base de datos.
+  }
   logger.debug(
     { step: event.step, status: event.status, message: event.message },
     "database connection processing progress",
