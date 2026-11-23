@@ -11,13 +11,12 @@ import {
 import {
   RiArrowUpLine,
   RiChat3Line,
-  RiLoader4Line,
   RiAddLine,
   RiFileTextLine,
   RiDatabase2Line,
 } from "@remixicon/react";
 
-import { getChatMessages, sendChatMessage } from "@/app/dashboard/chat/actions";
+import { getChatMessages, type ChatStepEvent } from "@/app/dashboard/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -233,6 +232,23 @@ function MessageTable({
   );
 }
 
+function Ellipsis() {
+  return (
+    <span className="flex gap-1">
+      {[1, 2, 3].map((i) => (
+        <span
+          key={i}
+          className="text-xs text-muted-foreground animate-[ellipsis_1.2s_infinite]"
+          style={{ animationDelay: `${i * 0.15}s` }}
+          aria-hidden="true"
+        >
+          .
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export default function ChatWorkspace({
   chats,
   initialChatId,
@@ -249,6 +265,11 @@ export default function ChatWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [streaming, setStreaming] = useState(false);
+  const [currentStep, setCurrentStep] = useState<{
+    step: string;
+    message: string;
+  } | null>(null);
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(
     initialMessages.length > 0 ? initialMessages[0].id : null,
   );
@@ -289,9 +310,9 @@ export default function ChatWorkspace({
     setSelectedMessageId(null);
   }
 
-  function submitQuestion(event: FormEvent<HTMLFormElement>) {
+  async function submitQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!question.trim() || pending) return;
+    if (!question.trim() || streaming) return;
     const text = question.trim();
     setQuestion("");
     setError(null);
@@ -306,43 +327,72 @@ export default function ChatWorkspace({
     };
     setMessages((current) => [...current, optimisticMessage]);
     setSelectedMessageId(optimisticMessage.id);
+    setStreaming(true);
+    setCurrentStep(null);
 
-    startTransition(async () => {
-      const result = await sendChatMessage(activeChatId, text);
-      if (result.error) {
-        setError(result.error);
-        setQuestion(text);
-        setMessages((current) =>
-          current.filter((message) => message.id !== optimisticMessage.id),
-        );
-        setSelectedMessageId(null);
-        return;
+    try {
+      const response = await fetch("/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatId: activeChatId, question: text }),
+      });
+
+      if (!response.ok || !response.body) {
+        const errText = await response.text().catch(() => "");
+        throw new Error(errText || "The answer could not be generated.");
       }
 
-      if (!result.chat || !result.message) {
-        setError("The answer could not be generated.");
-        setQuestion(text);
-        setMessages((current) =>
-          current.filter((message) => message.id !== optimisticMessage.id),
-        );
-        setSelectedMessageId(null);
-        return;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalResult: {
+        chat: { id: string; title: string };
+        message: ChatMessage;
+      } | null = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() ?? "";
+        for (const part of parts) {
+          if (!part.startsWith("data: ")) continue;
+          const payload = JSON.parse(part.slice(6)) as ChatStepEvent;
+          if (payload.step === "error") {
+            throw new Error(payload.message || "Error processing message");
+          }
+          if (payload.step === "completed" && payload.result) {
+            finalResult = payload.result as {
+              chat: { id: string; title: string };
+              message: ChatMessage;
+            };
+            setCurrentStep(null);
+          } else if (payload.status === "running") {
+            // Solo mostramos el paso que se está ejecutando en este momento.
+            setCurrentStep({ step: payload.step, message: payload.message });
+          }
+        }
       }
 
-      if (!chatList.some((chat) => chat.id === result.chat.id)) {
-        setChatList((current) => [result.chat!, ...current]);
+      if (!finalResult?.chat || !finalResult?.message) {
+        throw new Error("The answer could not be generated.");
       }
-      setActiveChatId(result.chat.id);
+
+      if (!chatList.some((chat) => chat.id === finalResult.chat.id)) {
+        setChatList((current) => [finalResult.chat, ...current]);
+      }
+      setActiveChatId(finalResult.chat.id);
 
       const newMessage: ChatMessage = {
-        ...result.message,
-        chunks: result.message.chunks || [],
-        tableData: result.message.tableData,
-        chartData: result.message.chartData,
-        source: result.message.source,
-        sql: result.message.sql,
-        rows: result.message.rows,
-        rowCount: result.message.rowCount,
+        ...finalResult.message,
+        chunks: finalResult.message.chunks || [],
+        tableData: finalResult.message.tableData,
+        chartData: finalResult.message.chartData,
+        source: finalResult.message.source,
+        sql: finalResult.message.sql,
+        rows: finalResult.message.rows,
+        rowCount: finalResult.message.rowCount,
         pending: false,
       };
 
@@ -352,7 +402,21 @@ export default function ChatWorkspace({
         ),
       );
       setSelectedMessageId(newMessage.id);
-    });
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "The answer could not be generated.",
+      );
+      setQuestion(text);
+      setMessages((current) =>
+        current.filter((message) => message.id !== optimisticMessage.id),
+      );
+      setSelectedMessageId(null);
+    } finally {
+      setStreaming(false);
+      setCurrentStep(null);
+    }
   }
 
   function handleQuestionKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -459,12 +523,15 @@ export default function ChatWorkspace({
                   </div>
                   <div className="flex justify-start">
                     {message.pending ? (
-                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground">
-                        <RiLoader4Line
-                          className="size-4 animate-spin mr-1"
-                          aria-label="Generating answer"
-                        />
-                        <span>Generating answer...</span>
+                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground flex items-center gap-2">
+                        {currentStep ? (
+                          <>
+                            <span>{currentStep.message}</span>
+                            <Ellipsis />
+                          </>
+                        ) : (
+                          <span>Working…</span>
+                        )}
                       </div>
                     ) : (
                       <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground">
@@ -504,13 +571,13 @@ export default function ChatWorkspace({
               onKeyDown={handleQuestionKeyDown}
               placeholder="Ask a question about your ERP documents and database..."
               rows={2}
-              disabled={pending}
+              disabled={pending || streaming}
               className="resize-none"
             />
             <Button
               type="submit"
               size="icon"
-              disabled={pending || !question.trim()}
+              disabled={(pending || streaming) || !question.trim()}
               aria-label="Send question"
             >
               <RiArrowUpLine />

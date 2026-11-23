@@ -160,7 +160,7 @@ export class ChatRepository {
       databaseName?: string | null;
     },
   ) {
-    const [message] = await db
+    const [inserted] = await db
       .insert(messages)
       .values({
         chatId,
@@ -176,22 +176,14 @@ export class ChatRepository {
       })
       .returning({
         id: messages.id,
-        question: messages.question,
-        answer: messages.answer,
-        createdAt: messages.createdAt,
-        chartData: messages.chartData,
-        tableData: messages.tableData,
-        sql: messages.sql,
-        rows: messages.rows,
-        rowCount: messages.rowCount,
-        source: messages.source,
-        databaseName: messages.databaseName,
       });
+
+    const messageId = inserted.id;
 
     if (chunks.length) {
       await db.insert(messageChunks).values(
         chunks.map((chunk) => ({
-          messageId: message.id,
+          messageId,
           chunkId: BigInt(chunk.id),
           isPrimary: chunk.isPrimary,
         })),
@@ -204,17 +196,17 @@ export class ChatRepository {
       .where(eq(chats.id, chatId));
 
     return {
-      id: message.id,
-      question: message.question,
-      answer: message.answer,
-      createdAt: message.createdAt,
-      chartData: message.chartData as Record<string, unknown> | null,
-      tableData: message.tableData as Record<string, unknown>[] | null,
-      sql: message.sql,
-      rows: message.rows as Record<string, unknown>[] | null,
-      rowCount: message.rowCount,
-      source: message.source,
-      databaseName: message.databaseName,
+      id: messageId,
+      question,
+      answer,
+      createdAt: new Date(),
+      chartData: structuredData?.chartData ?? null,
+      tableData: structuredData?.tableData ?? null,
+      sql: structuredData?.sql ?? null,
+      rows: structuredData?.rows ?? null,
+      rowCount: structuredData?.rowCount ?? null,
+      source: structuredData?.source ?? null,
+      databaseName: structuredData?.databaseName ?? null,
       chunks,
     };
   }

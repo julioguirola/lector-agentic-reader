@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { deleteKnowledgeBaseItem } from "@/app/dashboard/settings/actions";
 
@@ -23,7 +23,7 @@ export function DeleteItemButton({
     const formData = new FormData();
     formData.append("id", id);
     formData.append("type", type);
-    formAction(formData);
+    startTransition(() => formAction(formData));
   }
 
   return (

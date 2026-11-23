@@ -130,3 +130,8 @@
     @apply font-mono;
   }
 }
+
+@keyframes ellipsis {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
