@@ -16,7 +16,10 @@ import {
   RiDatabase2Line,
 } from "@remixicon/react";
 
-import { getChatMessages, type ChatStepEvent } from "@/app/dashboard/chat/actions";
+import {
+  getChatMessages,
+  type ChatStepEvent,
+} from "@/app/dashboard/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -433,8 +436,8 @@ export default function ChatWorkspace({
   const selectedMessage = messages.find((m) => m.id === selectedMessageId);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_1fr] lg:grid-rows-[minmax(360px,auto)_minmax(0,1fr)]">
-      <Card className="h-fit lg:row-span-2">
+    <div className="flex flex-col lg:flex-row gap-4">
+      <Card className="w-[220px] flex-shrink-0">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3">
           <CardTitle>Chats</CardTitle>
           <Button
@@ -470,7 +473,7 @@ export default function ChatWorkspace({
         </CardContent>
       </Card>
 
-      <Card className="flex min-h-[360px] flex-col lg:col-start-2 lg:row-start-1">
+      <Card className="flex-2 h-[85lvh] flex-col">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 sm:px-6">
           <CardTitle>
             {activeChatId
@@ -482,8 +485,8 @@ export default function ChatWorkspace({
             New chat
           </Button>
         </CardHeader>
-        <CardContent className="flex min-h-0 flex-col gap-4 p-4 sm:p-6">
-          <div className="max-h-[500px] min-h-32 space-y-4 overflow-y-auto pr-2 lg:max-h-[700px]">
+        <CardContent className="flex flex-1 min-h-0 flex-col gap-4 p-4 sm:p-6">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-2">
             {loadingChatId ? (
               <div
                 className="space-y-4"
@@ -563,7 +566,7 @@ export default function ChatWorkspace({
           {error && <p className="text-xs text-destructive">{error}</p>}
           <form
             onSubmit={submitQuestion}
-            className="sticky bottom-0 flex items-end gap-2 border-t border-border bg-card pt-4"
+            className="mt-auto flex shrink-0 items-end gap-2 border-t border-border bg-card pt-4"
           >
             <Textarea
               value={question}
@@ -577,7 +580,7 @@ export default function ChatWorkspace({
             <Button
               type="submit"
               size="icon"
-              disabled={(pending || streaming) || !question.trim()}
+              disabled={pending || streaming || !question.trim()}
               aria-label="Send question"
             >
               <RiArrowUpLine />
@@ -587,11 +590,11 @@ export default function ChatWorkspace({
       </Card>
 
       {/* Right panel: selected message details (table + charts) */}
-      <Card className="flex flex-col lg:col-start-2 lg:row-start-2">
+      <Card className="flex-3 h-[85lvh] flex-col">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 sm:px-6">
           <CardTitle className="text-sm">Response details</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+        <CardContent className="flex flex-col gap-4 p-4 sm:p-6 overflow-y-auto">
           {selectedMessage ? (
             <div className="space-y-6">
               {selectedMessage.tableData &&
