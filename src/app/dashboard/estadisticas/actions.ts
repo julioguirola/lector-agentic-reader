@@ -18,6 +18,34 @@ const MAX_ITERATIONS = 5;
 // Maximum number of previous conversation turns to include as context.
 const MAX_CONTEXT_MESSAGES = 10;
 
+// Timeout in ms for database description generation (schema fetch + LLM + embeddings).
+// Prevents the Connect database action from hanging indefinitely if the LLM or
+// embedding service is slow or unreachable.
+const DESCRIPTION_TIMEOUT_MS = 300_000;
+
+/**
+ * Wraps a promise with a timeout. Rejects with a TimeoutError if the promise
+ * does not settle within `ms` milliseconds.
+ */
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timeoutId: NodeJS.Timeout | null = null;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      timeoutId = null;
+      reject(new Error(`Operation timed out after ${ms}ms`));
+    }, ms);
+  });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+  }
+}
+
 // Each server action invocation is stateless, so we create and dispose
 // the connection per call.
 
@@ -72,59 +100,164 @@ export async function connectDatabase(url: string, name: string | null) {
     return { error: "Could not save the database connection." };
   }
 
-  // Generate and store database description chunks for vector search
+  // Generate and store database description chunks for vector search.
+  // Wrapped in a timeout so the connection is never left hanging if the LLM
+  // or embedding service is slow/unreachable.
+  let descriptionProcessed = false;
   try {
-    const connection = new PostgresConnection();
-    await connection.connect(trimmedUrl);
-    const tables = await connection.getSchema();
-    const relationships = await connection.getRelationships();
+    const descriptionResult = (async () => {
+      logger.info(
+        { databaseId: database.id },
+        "Starting database description processing",
+      );
 
-    const relationshipsDescription = relationships
-      .map(
-        (fk) =>
-          `${fk.sourceTable}.${fk.sourceColumn} → ${fk.targetTable}.${fk.targetColumn}`,
-      )
-      .join("\n");
+      // Step 1: Connect to the user database
+      logger.info(
+        { databaseId: database.id },
+        "Connecting to user database for schema inspection",
+      );
+      const connection = new PostgresConnection();
+      await connection.connect(trimmedUrl);
+      logger.info(
+        { databaseId: database.id },
+        "Connected to user database for schema inspection",
+      );
 
-    const schemaDescription = tables
-      .map(
-        (table) =>
-          `Table: ${table.tableName}\n` +
-          table.columns
-            .map(
-              (col) => {
-                const exactType = col.udtName && col.udtName !== col.dataType
-                  ? `${col.dataType} (PostgreSQL: ${col.udtName})`
-                  : col.dataType;
-                const size = col.characterMaximumLength
-                  ? `, length ${col.characterMaximumLength}`
-                  : col.numericPrecision != null
-                    ? `, precision ${col.numericPrecision}${col.numericScale != null ? `, scale ${col.numericScale}` : ""}`
-                    : "";
-                const constraints = [
-                  col.isNullable ? "NULL" : "NOT NULL",
-                  col.isPrimaryKey ? "PRIMARY KEY" : null,
-                ].filter(Boolean).join(", ");
-                return `  - ${col.columnName} (${exactType}${size ? size : ""}, ${constraints})`;
-              },
-            )
-            .join("\n"),
-      )
-      .join("\n\n");
+      // Step 2: Fetch schema (tables and columns)
+      logger.info(
+        { databaseId: database.id },
+        "Fetching database schema (tables and columns)",
+      );
+      const tables = await connection.getSchema();
 
-    await processAndStoreDatabaseDescription({
-      dataBaseId: database.id,
-      schemaDescription,
-      relationshipsDescription,
-    });
+      // Step 2b: Filter out sensitive tables (API keys, bank accounts, payroll, etc.)
+      // These tables contain confidential data that should not be sent to the LLM.
+      const EXCLUDED_TABLE_PATTERNS = [
+        "api_key",
+        "bank_account",
+        "bank_statement",
+        "partner_bank_account",
+        "payroll",
+        "payslip",
+        "expense_report",
+        "journal_entry",
+        "secret",
+        "token",
+        "password",
+        "credential",
+      ];
+      const excludedTableNames = tables
+        .filter((t) =>
+          EXCLUDED_TABLE_PATTERNS.some((pattern) =>
+            t.tableName.toLowerCase().includes(pattern),
+          ),
+        )
+        .map((t) => t.tableName);
+      const filteredTables = tables.filter(
+        (t) =>
+          !EXCLUDED_TABLE_PATTERNS.some((pattern) =>
+            t.tableName.toLowerCase().includes(pattern),
+          ),
+      );
 
-    await connection.disconnect();
+      logger.info(
+        {
+          databaseId: database.id,
+          tableCount: tables.length,
+          excludedTableCount: excludedTableNames.length,
+          excludedTables: excludedTableNames,
+          includedTableCount: filteredTables.length,
+          tables: filteredTables.map((t) => t.tableName),
+          totalColumns: filteredTables.reduce(
+            (sum, t) => sum + t.columns.length,
+            0,
+          ),
+        },
+        "Database schema fetched (sensitive tables filtered)",
+      );
+
+      // Step 3: Fetch foreign key relationships
+      logger.info(
+        { databaseId: database.id },
+        "Fetching foreign key relationships",
+      );
+      const relationships = await connection.getRelationships();
+      logger.info(
+        {
+          databaseId: database.id,
+          relationshipCount: relationships.length,
+        },
+        "Foreign key relationships fetched",
+      );
+
+      // Step 4: Build relationships description string (none, only table names are sent)
+      const relationshipsDescription = "";
+      logger.info(
+        {
+          databaseId: database.id,
+          relationshipsDescriptionLength: relationshipsDescription.length,
+        },
+        "Relationships description omitted (table names only)",
+      );
+
+      // Step 5: Build schema description string (table names only)
+      logger.info(
+        { databaseId: database.id },
+        "Building schema description string",
+      );
+      const schemaDescription = filteredTables
+        .map((table) => `Table: ${table.tableName}`)
+        .join("\n");
+      logger.info(
+        {
+          databaseId: database.id,
+          schemaDescriptionLength: schemaDescription.length,
+        },
+        "Schema description string built",
+      );
+
+      // Step 6: Generate LLM description, chunk, and store with embeddings
+      logger.info(
+        { databaseId: database.id },
+        "Generating LLM database description and storing chunks with embeddings",
+      );
+      await processAndStoreDatabaseDescription({
+        dataBaseId: database.id,
+        schemaDescription,
+        relationshipsDescription,
+      });
+      logger.info(
+        { databaseId: database.id },
+        "Database description chunks stored with embeddings",
+      );
+
+      // Step 7: Disconnect
+      await connection.disconnect();
+      logger.info(
+        { databaseId: database.id },
+        "Disconnected from user database after description processing",
+      );
+
+      return true;
+    })();
+
+    descriptionProcessed = await withTimeout(
+      descriptionResult,
+      DESCRIPTION_TIMEOUT_MS,
+    );
+    logger.info(
+      { databaseId: database.id, descriptionProcessed },
+      "Database description processing completed",
+    );
   } catch (error) {
-    logger.error({ err: error, databaseId: database.id }, "Failed to generate database description");
+    logger.error(
+      { err: error, databaseId: database.id },
+      "Failed to generate database description",
+    );
     // Don't fail the connection if description generation fails
   }
 
-  return { success: true, database };
+  return { success: true, database, descriptionProcessed };
 }
 
 export async function listDatabases() {
@@ -337,23 +470,24 @@ export async function askDatabaseQuestion(
         (table) =>
           `Table: ${table.tableName}\n` +
           table.columns
-            .map(
-              (col) => {
-                const exactType = col.udtName && col.udtName !== col.dataType
+            .map((col) => {
+              const exactType =
+                col.udtName && col.udtName !== col.dataType
                   ? `${col.dataType} (PostgreSQL: ${col.udtName})`
                   : col.dataType;
-                const size = col.characterMaximumLength
-                  ? `, length ${col.characterMaximumLength}`
-                  : col.numericPrecision != null
-                    ? `, precision ${col.numericPrecision}${col.numericScale != null ? `, scale ${col.numericScale}` : ""}`
-                    : "";
-                const constraints = [
-                  col.isNullable ? "NULL" : "NOT NULL",
-                  col.isPrimaryKey ? "PRIMARY KEY" : null,
-                ].filter(Boolean).join(", ");
-                return `  - ${col.columnName} (${exactType}${size ? size : ""}, ${constraints})`;
-              },
-            )
+              const size = col.characterMaximumLength
+                ? `, length ${col.characterMaximumLength}`
+                : col.numericPrecision != null
+                  ? `, precision ${col.numericPrecision}${col.numericScale != null ? `, scale ${col.numericScale}` : ""}`
+                  : "";
+              const constraints = [
+                col.isNullable ? "NULL" : "NOT NULL",
+                col.isPrimaryKey ? "PRIMARY KEY" : null,
+              ]
+                .filter(Boolean)
+                .join(", ");
+              return `  - ${col.columnName} (${exactType}${size ? size : ""}, ${constraints})`;
+            })
             .join("\n"),
       )
       .join("\n\n");
@@ -739,7 +873,9 @@ ${trimmedQuestion}
           rowCount,
         });
       } catch (error) {
-        const pgError = error as { code?: string; message?: string } | undefined;
+        const pgError = error as
+          | { code?: string; message?: string }
+          | undefined;
         const errorCode = pgError?.code ?? null;
         lastError = error instanceof Error ? error.message : String(error);
 

@@ -34,6 +34,7 @@ export function DatabaseManager({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
   useEffect(() => {
     loadDatabases();
@@ -70,8 +71,15 @@ export function DatabaseManager({
       const result = await connectDatabase(url, name || null);
       if (result.error) {
         setError(result.error);
+        setWarning(null);
       } else {
         setSuccess("Database connected successfully.");
+        setWarning(null);
+        if (!result.descriptionProcessed) {
+          setWarning(
+            "Database connected, but the structure description could not be processed automatically. You can still query it, but semantic search over the schema may be limited until the description is generated.",
+          );
+        }
         setUser("");
         setPassword("");
         setHost("");
@@ -197,6 +205,7 @@ export function DatabaseManager({
           </form>
           {error && <p className="text-xs text-destructive">{error}</p>}
           {success && <p className="text-xs text-foreground">{success}</p>}
+          {warning && <p className="text-xs text-warning-foreground">{warning}</p>}
         </CardContent>
       </Card>
 
