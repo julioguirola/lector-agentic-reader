@@ -216,10 +216,11 @@ export class ChatRepository {
     }
 
     // Search database description chunks
+    const dbDistance = sql<number>`${databaseDescriptionChunks.embedding} <=> ${vector}::vector`;
     const nearestDbChunks = await db
       .select({
         dataBaseId: databaseDescriptionChunks.dataBaseId,
-        distance,
+        distance: dbDistance,
       })
       .from(databaseDescriptionChunks)
       .innerJoin(
@@ -232,7 +233,7 @@ export class ChatRepository {
           sql`${databaseDescriptionChunks.embedding} IS NOT NULL`,
         ),
       )
-      .orderBy(distance)
+      .orderBy(dbDistance)
       .limit(MAX_SEARCH_RESULTS);
 
     // Find the top 1 distinct database

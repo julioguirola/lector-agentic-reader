@@ -1,19 +1,27 @@
 import { getSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { DocumentRepository } from "@/db/documents";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  RiFileTextLine,
-} from "@remixicon/react";
+import { DataBaseRepository } from "@/db/data-bases";
+
 import DocumentUploadForm from "@/components/dashboard/document-upload-form";
-import { DatabaseManager } from "@/components/dashboard/estadisticas/database-manager";
-import { DeleteDocumentButton } from "@/components/dashboard/delete-document-button";
+import { DatabaseConnectForm } from "@/components/dashboard/database-connect-form";
+import { DeleteItemButton } from "@/components/dashboard/delete-item-button";
+import { Badge } from "@/components/ui/badge";
+
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+type KnowledgeItem = {
+  id: string;
+  nombre: string;
+  type: "Document" | "Database";
+};
 
 export const instant = false;
 
@@ -23,10 +31,26 @@ export default async function SettingsPage() {
     redirect("/auth/login");
   }
 
-  const documents = await DocumentRepository.listByUser(session.userId);
+  const [documents, databases] = await Promise.all([
+    DocumentRepository.listByUser(session.userId),
+    DataBaseRepository.listByUser(session.userId),
+  ]);
+
+  const items: KnowledgeItem[] = [
+    ...documents.map((d) => ({
+      id: d.id,
+      nombre: d.nombre,
+      type: "Document" as const,
+    })),
+    ...databases.map((d) => ({
+      id: d.id,
+      nombre: d.name ?? "Unnamed database",
+      type: "Database" as const,
+    })),
+  ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <div className="space-y-8">
       <section className="border-b border-border pb-6">
         <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
           Knowledge Base Management
@@ -40,94 +64,67 @@ export default async function SettingsPage() {
         </p>
       </section>
 
-      <div className="grid gap-6 md:grid-cols-12">
-        <div className="md:col-span-9 lg:col-span-8">
-          <DocumentManager documents={documents} />
+      <div className="grid gap-6 md:grid-cols-2">
+        <div>
+          <DocumentUploadForm />
         </div>
-        <div className="md:col-span-4 lg:col-span-5">
-          <DatabaseManager />
+        <div>
+          <DatabaseConnectForm />
         </div>
       </div>
-    </div>
-  );
-}
 
-function DocumentManager({
-  documents,
-}: {
-  documents: Array<{
-    id: string;
-    nombre: string;
-    mimeType: string;
-    content: string | null;
-    chunks: number;
-    processedChunks: number;
-    processedPercentage: number;
-  }>;
-}) {
-  return (
-    <Card className="h-full">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>
-          <RiFileTextLine className="mr-2 size-4 text-muted-foreground" />
-          Documents
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <DocumentUploadForm />
-
-        <div className="border rounded-md border-input bg-background overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left pb-3 px-4 font-medium text-muted-foreground">
-                    File
-                  </th>
-                  <th className="text-center pb-3 px-4 font-medium text-muted-foreground w-16">
-                    Chunks
-                  </th>
-                  <th className="text-center pb-3 px-4 font-medium text-muted-foreground w-24">
-                    Processed
-                  </th>
-                  <th className="text-center pb-3 px-4 font-medium text-muted-foreground w-28">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {documents.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={4}
-                      className="text-muted-foreground text-center py-6"
+      <div className="border rounded-md border-input bg-background overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-b border-border">
+              <TableHead className="text-left pb-3 px-4 font-medium text-muted-foreground">
+                Name
+              </TableHead>
+              <TableHead className="text-left pb-3 px-4 font-medium text-muted-foreground">
+                Type
+              </TableHead>
+              <TableHead className="text-right pb-3 px-4 font-medium text-muted-foreground w-28">
+                Actions
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={3}
+                  className="text-muted-foreground text-center py-6"
+                >
+                  No items yet.
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map((item) => (
+                <TableRow key={item.id} className="border-b border-border">
+                  <TableCell className="px-4 py-4">{item.nombre}</TableCell>
+                  <TableCell className="px-4 py-4">
+                    <Badge
+                      variant={
+                        item.type === "Document" ? "outline" : "secondary"
+                      }
                     >
-                      No documents uploaded yet.
-                    </td>
-                  </tr>
-                ) : (
-                  documents.map((document) => (
-                    <tr key={document.id} className="border-b border-border">
-                      <td className="px-4 py-4">{document.nombre}</td>
-                      <td className="text-center text-muted-foreground px-4 py-4 w-16">
-                        {document.chunks}
-                      </td>
-                      <td className="text-center text-muted-foreground px-4 py-4 w-24">
-                        <span className="text-xs">
-                          {document.processedPercentage}%
-                        </span>
-                      </td>
-                      <td className="text-center px-4 py-4 w-28">
-                        <DeleteDocumentButton documentId={document.id} />
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+                      {item.type}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right px-4 py-4 w-28">
+                    <DeleteItemButton
+                      type={
+                        item.type === "Document" ? "document" : "database"
+                      }
+                      id={item.id}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
   );
 }

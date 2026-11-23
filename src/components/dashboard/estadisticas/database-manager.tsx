@@ -5,7 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { connectDatabase, deleteDatabase, getChatForDatabase, listDatabases } from "@/app/dashboard/estadisticas/actions";
+import { ProcessingStream } from "@/components/dashboard/processing-stream";
+import {
+  deleteDatabase,
+  getChatForDatabase,
+  listDatabases,
+} from "@/app/dashboard/estadisticas/actions";
 
 type DatabaseSummary = {
   id: string;
@@ -31,7 +36,8 @@ export function DatabaseManager({
   const [port, setPort] = useState("5432");
   const [database, setDatabase] = useState("");
   const [name, setName] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingKey, setProcessingKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -57,40 +63,15 @@ export function DatabaseManager({
     event.preventDefault();
     setError(null);
     setSuccess(null);
-    setLoading(true);
+    setWarning(null);
 
     if (!user.trim() || !host.trim() || !database.trim()) {
       setError("User, host and database are required.");
-      setLoading(false);
       return;
     }
 
-    const url = buildConnectionUrl();
-
-    try {
-      const result = await connectDatabase(url, name || null);
-      if (result.error) {
-        setError(result.error);
-        setWarning(null);
-      } else {
-        setSuccess("Database connected successfully.");
-        setWarning(null);
-        if (!result.descriptionProcessed) {
-          setWarning(
-            "Database connected, but the structure description could not be processed automatically. You can still query it, but semantic search over the schema may be limited until the description is generated.",
-          );
-        }
-        setUser("");
-        setPassword("");
-        setHost("");
-        setPort("5432");
-        setDatabase("");
-        setName("");
-        await loadDatabases();
-      }
-    } finally {
-      setLoading(false);
-    }
+    setIsProcessing(true);
+    setProcessingKey((key) => key + 1);
   }
 
   async function handleDelete(id: string) {
@@ -129,7 +110,7 @@ export function DatabaseManager({
                   placeholder="dbuser"
                   value={user}
                   onChange={(event) => setUser(event.target.value)}
-                  disabled={loading}
+                  disabled={isProcessing}
                 />
               </div>
               <div className="space-y-1">
@@ -140,7 +121,7 @@ export function DatabaseManager({
                   placeholder="••••••••"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  disabled={loading}
+                  disabled={isProcessing}
                 />
               </div>
               <div className="space-y-1">
@@ -151,7 +132,7 @@ export function DatabaseManager({
                   placeholder="localhost"
                   value={host}
                   onChange={(event) => setHost(event.target.value)}
-                  disabled={loading}
+                  disabled={isProcessing}
                 />
               </div>
             </div>
@@ -164,7 +145,7 @@ export function DatabaseManager({
                   placeholder="5432"
                   value={port}
                   onChange={(event) => setPort(event.target.value)}
-                  disabled={loading}
+                  disabled={isProcessing}
                 />
               </div>
               <div className="space-y-1">
@@ -175,7 +156,7 @@ export function DatabaseManager({
                   placeholder="mydb"
                   value={database}
                   onChange={(event) => setDatabase(event.target.value)}
-                  disabled={loading}
+                  disabled={isProcessing}
                 />
               </div>
               <div className="space-y-1">
@@ -186,23 +167,67 @@ export function DatabaseManager({
                   placeholder="My production database"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  disabled={loading}
+                  disabled={isProcessing}
                 />
               </div>
             </div>
             <Button
               type="submit"
               disabled={
-                loading ||
+                isProcessing ||
                 !user.trim() ||
                 !host.trim() ||
                 !database.trim()
               }
               className="w-full"
             >
-              {loading ? "Connecting..." : "Connect database"}
+              {isProcessing ? "Connecting..." : "Connect database"}
             </Button>
           </form>
+
+          {isProcessing && (
+            <ProcessingStream
+              key={processingKey}
+              actionUrl="/api/database-processing"
+              buildFormData={() => {
+                const formData = new FormData();
+                formData.append("url", buildConnectionUrl());
+                formData.append("name", name);
+                return formData;
+              }}
+              title="Processing database connection"
+              onComplete={(result) => {
+                setIsProcessing(false);
+                const descriptionProcessed =
+                  result &&
+                  typeof result === "object" &&
+                  "descriptionProcessed" in result
+                    ? (result as { descriptionProcessed: boolean })
+                        .descriptionProcessed
+                    : false;
+
+                setSuccess("Database connected successfully.");
+                if (!descriptionProcessed) {
+                  setWarning(
+                    "Database connected, but the structure description could not be processed automatically. You can still query it, but semantic search over the schema may be limited until the description is generated.",
+                  );
+                }
+                setUser("");
+                setPassword("");
+                setHost("");
+                setPort("5432");
+                setDatabase("");
+                setName("");
+                loadDatabases();
+              }}
+              onError={(message) => {
+                setIsProcessing(false);
+                setError(message);
+                setProcessingKey((key) => key + 1);
+              }}
+            />
+          )}
+
           {error && <p className="text-xs text-destructive">{error}</p>}
           {success && <p className="text-xs text-foreground">{success}</p>}
           {warning && <p className="text-xs text-warning-foreground">{warning}</p>}

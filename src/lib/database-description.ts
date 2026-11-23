@@ -3,6 +3,10 @@ import OpenAI from "openai";
 
 import { DataBaseDescriptionChunkRepository } from "@/db/database-description-chunks";
 import { logger } from "@/lib/logger";
+import {
+  ProcessingEvent,
+  STEP_LABELS,
+} from "@/lib/processing-progress";
 
 const textSplitter = new RecursiveCharacterTextSplitter({
   chunkSize: 1000,
@@ -26,20 +30,42 @@ Here are the table names:
 
 {DATABASE_SCHEMA}`;
 
+type DbProgressCallback = (event: ProcessingEvent) => void;
+
+function emitDb(
+  progress: DbProgressCallback | undefined,
+  event: ProcessingEvent,
+) {
+  progress?.(event);
+  logger.debug(
+    { step: event.step, status: event.status, message: event.message },
+    "database description processing progress",
+  );
+}
+
 /**
  * Generates a detailed description of a database structure, splits it into
  * chunks, and stores the chunks with embeddings for vector search.
+ * Emits progress events through `progress` so callers can stream status to the
+ * UI (e.g. "splitting content...", "generating chunks...", ...).
  */
-export async function processAndStoreDatabaseDescription({
+export async function processDatabaseDescriptionWithProgress({
   dataBaseId,
   schemaDescription,
   relationshipsDescription,
+  progress,
 }: {
   dataBaseId: string;
   schemaDescription: string;
   relationshipsDescription: string;
+  progress?: DbProgressCallback;
 }): Promise<void> {
-  logger.info({ dataBaseId }, "processAndStoreDatabaseDescription: starting");
+  emitDb(progress, {
+    step: "generating-description",
+    status: "running",
+    message: STEP_LABELS["generating-description"],
+    progress: 40,
+  });
 
   const openai = new OpenAI({
     baseURL: process.env.NVIDIA_BASE_URL,
@@ -52,11 +78,6 @@ export async function processAndStoreDatabaseDescription({
   ).replace(
     "{RELATIONSHIPS}",
     relationshipsDescription || "No foreign key relationships found.",
-  );
-
-  logger.info(
-    { dataBaseId, promptLength: prompt.length },
-    "processAndStoreDatabaseDescription: calling LLM to generate description",
   );
 
   const MAX_LLM_RETRIES = 3;
@@ -132,14 +153,42 @@ export async function processAndStoreDatabaseDescription({
     throw lastError;
   }
 
+  emitDb(progress, {
+    step: "generating-description",
+    status: "done",
+    message: "Description generated.",
+    progress: 45,
+  });
+
   const parts = await textSplitter.splitText(description);
+
+  emitDb(progress, {
+    step: "splitting-content",
+    status: "running",
+    message: STEP_LABELS["splitting-content"],
+    progress: 50,
+  });
 
   logger.info(
     { dataBaseId, chunkCount: parts.length },
     "processAndStoreDatabaseDescription: description split into chunks",
   );
 
+  emitDb(progress, {
+    step: "splitting-content",
+    status: "done",
+    message: `${parts.length} part(s) created.`,
+    progress: 55,
+  });
+
   if (parts.length) {
+    emitDb(progress, {
+      step: "generating-chunks",
+      status: "running",
+      message: STEP_LABELS["generating-chunks"],
+      progress: 60,
+    });
+
     logger.info(
       { dataBaseId, chunkCount: parts.length },
       "processAndStoreDatabaseDescription: storing chunks with embeddings",
@@ -151,6 +200,14 @@ export async function processAndStoreDatabaseDescription({
         content,
       })),
     );
+
+    emitDb(progress, {
+      step: "generating-chunks",
+      status: "done",
+      message: `${parts.length} chunk(s) saved.`,
+      progress: 70,
+    });
+
     logger.info(
       { dataBaseId, chunkCount: parts.length },
       "processAndStoreDatabaseDescription: chunks stored with embeddings",
@@ -162,8 +219,48 @@ export async function processAndStoreDatabaseDescription({
     );
   }
 
+  emitDb(progress, {
+    step: "converting-embeddings",
+    status: "done",
+    message: "Embeddings generated.",
+    progress: 80,
+  });
+
+  emitDb(progress, {
+    step: "saving-database",
+    status: "done",
+    message: STEP_LABELS["saving-database"],
+    progress: 90,
+  });
+
   logger.info(
     { dataBaseId, chunks: parts.length },
     "processAndStoreDatabaseDescription: completed",
   );
+}
+
+/**
+ * Generates a detailed description of a database structure, splits it into
+ * chunks, and stores the chunks with embeddings for vector search.
+ */
+export async function processAndStoreDatabaseDescription({
+  dataBaseId,
+  schemaDescription,
+  relationshipsDescription,
+}: {
+  dataBaseId: string;
+  schemaDescription: string;
+  relationshipsDescription: string;
+}): Promise<void> {
+  await processDatabaseDescriptionWithProgress({
+    dataBaseId,
+    schemaDescription,
+    relationshipsDescription,
+    progress: (event) => {
+      logger.info(
+        { step: event.step, status: event.status, message: event.message },
+        "database description processing step",
+      );
+    },
+  });
 }

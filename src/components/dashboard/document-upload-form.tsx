@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { uploadDocument } from "@/app/dashboard/documentos/actions";
+import { ProcessingStream } from "@/components/dashboard/processing-stream";
 import {
   ALLOWED_EXTENSIONS,
   extensionOf,
@@ -20,14 +21,18 @@ import {
 } from "@/lib/mime-types";
 
 export default function DocumentUploadForm() {
-  const [pending, startTransition] = useTransition();
-  const [state, formAction] = useActionState(uploadDocument, null);
-  const [clientError, setClientError] = useState<string | null>(null);
+  const router = useRouter();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingKey, setProcessingKey] = useState(0);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [clientError, setClientError] = useState<string | null>(null);
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     setSelectedFile(file);
+    setClientError(null);
     if (!file) {
       return;
     }
@@ -44,6 +49,8 @@ export default function DocumentUploadForm() {
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setClientError(null);
+    setError(null);
+    setSuccess(null);
 
     const file = selectedFile;
     if (!file) {
@@ -58,7 +65,8 @@ export default function DocumentUploadForm() {
       return;
     }
 
-    startTransition(() => formAction(new FormData(event.currentTarget)));
+    setIsProcessing(true);
+    setProcessingKey((key) => key + 1);
   }
 
   return (
@@ -71,7 +79,7 @@ export default function DocumentUploadForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={formAction} onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <div className="flex items-center gap-3 w-full">
             <input
               type="file"
@@ -79,14 +87,18 @@ export default function DocumentUploadForm() {
               id="documento"
               accept={uploadAcceptAttribute()}
               onChange={handleFileChange}
-              className="flex-1 min-w-0 text-sm text-muted-foreground file:py-2 file:px-4 file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/80"
+              disabled={isProcessing}
+              className="flex-1 min-w-0 text-sm text-muted-foreground file:py-2 file:px-4 file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/80 disabled:file:bg-muted disabled:file:text-muted-foreground"
             />
             {selectedFile && (
-              <Button type="submit" disabled={pending}>
-                {pending ? (
+              <Button
+                type="submit"
+                disabled={isProcessing || !selectedFile}
+              >
+                {isProcessing ? (
                   <>
                     <Spinner className="mr-2" />
-                    Processing...
+                    Uploading...
                   </>
                 ) : (
                   "Upload"
@@ -101,20 +113,47 @@ export default function DocumentUploadForm() {
               <AlertDescription>{clientError}</AlertDescription>
             </Alert>
           )}
-          {state?.error && (
-            <Alert variant="destructive">
-              <AlertTitle>Error processing</AlertTitle>
-              <AlertDescription>{state.error}</AlertDescription>
-            </Alert>
-          )}
-
-          {state?.success && (
-            <Alert>
-              <AlertTitle>File Saved</AlertTitle>
-              <AlertDescription>{state.message}</AlertDescription>
-            </Alert>
-          )}
         </form>
+
+        {isProcessing && (
+          <ProcessingStream
+            key={processingKey}
+            actionUrl="/api/document-processing"
+            buildFormData={() => {
+              const formData = new FormData();
+              if (selectedFile) {
+                formData.append("file", selectedFile);
+              }
+              return formData;
+            }}
+            title="Processing document"
+            onComplete={() => {
+              setIsProcessing(false);
+              setSuccess("Document processed successfully.");
+              setSelectedFile(null);
+              router.refresh();
+            }}
+            onError={(message) => {
+              setIsProcessing(false);
+              setError(message);
+              setProcessingKey((key) => key + 1);
+            }}
+          />
+        )}
+
+        {error && (
+          <Alert variant="destructive">
+            <AlertTitle>Error processing</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {success && (
+          <Alert>
+            <AlertTitle>File processed</AlertTitle>
+            <AlertDescription>{success}</AlertDescription>
+          </Alert>
+        )}
       </CardContent>
     </Card>
   );
