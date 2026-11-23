@@ -42,7 +42,7 @@ export default async function DashboardPage() {
           Welcome, {displayName}
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Ask questions in plain language and get answers from your ERP
+          Ask questions in natural language and get answers from your ERP
           documents and connected databases. The system searches your knowledge
           base and database simultaneously to deliver accurate, data-backed
           responses with tables and charts.
@@ -104,9 +104,7 @@ export default async function DashboardPage() {
             <div>
               <CardTitle>Your knowledge base</CardTitle>
             </div>
-            <Badge variant="outline">
-              {documents.length} documents
-            </Badge>
+            <Badge variant="outline">{documents.length} documents</Badge>
           </CardHeader>
           <CardContent className="p-0">
             {documents.length === 0 ? (
@@ -169,7 +167,9 @@ export default async function DashboardPage() {
             {databases.length === 0 ? (
               <div className="flex min-h-24 flex-col items-center justify-center text-center">
                 <RiDatabase2Line className="mb-2 size-6 text-muted-foreground" />
-                <p className="text-sm font-medium">No databases connected yet</p>
+                <p className="text-sm font-medium">
+                  No databases connected yet
+                </p>
                 <Link
                   href="/dashboard/settings"
                   className="mt-3 inline-flex items-center gap-2 text-xs font-medium underline underline-offset-4"
@@ -185,7 +185,9 @@ export default async function DashboardPage() {
                     className="flex items-center gap-2 py-2 text-xs hover:text-foreground"
                   >
                     <RiDatabase2Line className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{database.name || "Unnamed database"}</span>
+                    <span className="truncate">
+                      {database.name || "Unnamed database"}
+                    </span>
                   </div>
                 ))}
               </div>

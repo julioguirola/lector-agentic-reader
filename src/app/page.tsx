@@ -48,9 +48,9 @@ export default async function Home() {
                   Conversational Analytics over the ERP
                 </h1>
                 <p className="mt-6 max-w-2xl mx-auto sm:mx-0 sm:text-left text-xl leading-8 text-muted-foreground">
-                  Ask questions about your ERP documents and databases in plain
-                  language. Get answers backed by your data, with tables and
-                  charts generated automatically.
+                  Ask questions about your ERP documents and databases in
+                  natural language. Get answers backed by your data, with tables
+                  and charts generated automatically.
                 </p>
                 <div className="mt-10 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-4">
                   <Link href="/auth/login">
@@ -104,8 +104,8 @@ export default async function Home() {
                   </CardHeader>
                   <CardContent>
                     <CardDescription>
-                      Connect your PostgreSQL ERP database. The system reads
-                      its structure and answers analytical questions using live
+                      Connect your PostgreSQL ERP database. The system reads its
+                      structure and answers analytical questions using live
                       data.
                     </CardDescription>
                   </CardContent>

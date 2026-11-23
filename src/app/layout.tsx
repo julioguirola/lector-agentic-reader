@@ -33,7 +33,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Lector - Conversational Analytics over the ERP",
   description:
-    "Ask questions about your ERP documents and databases in plain language. Get answers backed by your data, with tables and charts generated automatically.",
+    "Ask questions about your ERP documents and databases in natural language. Get answers backed by your data, with tables and charts generated automatically.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
