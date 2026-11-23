@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth/session";
 import { DataBaseRepository } from "@/db/data-bases";
+import { DataBaseDescriptionChunkRepository } from "@/db/database-description-chunks";
 import { encryptDatabaseUrl } from "@/lib/db-encryption";
 import { PostgresConnection } from "@/lib/postgres-connection";
 import { logger } from "@/lib/logger";
@@ -208,11 +209,28 @@ export async function connectDatabaseWithProgress(
       await connectionForDescription.disconnect();
     }
   } catch (error) {
+    // Si la generación de vectores falla, deshacemos la creación de la BD
+    // y sus chunks para que no queden datos huérfanos.
     logger.error(
       { err: error, databaseId: database.id },
-      "Failed to generate database description",
+      "Failed to generate database description, rolling back",
     );
-    // Don't fail the connection if description generation fails.
+    try {
+      await DataBaseDescriptionChunkRepository.deleteByDataBaseId(
+        database.id,
+      );
+    } catch {
+      // Ignorar errores al limpiar chunks; lo importante es eliminar la BD.
+    }
+    try {
+      await DataBaseRepository.deleteByIdAndUser(database.id, session.userId);
+    } catch (deleteError) {
+      logger.error(
+        { err: deleteError, databaseId: database.id },
+        "Failed to rollback database connection",
+      );
+    }
+    throw new Error("No fue posible agregar la BD.");
   }
 
   emit(progress, {
