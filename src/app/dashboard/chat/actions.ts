@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { ChatRepository } from "@/db/chats";
 import { DataBaseRepository } from "@/db/data-bases";
 import { getSession } from "@/lib/auth/session";
+import { detectPromptInjection } from "@/lib/injection-safety";
 import { PostgresConnection } from "@/lib/postgres-connection";
 import { decryptDatabaseUrl } from "@/lib/db-encryption";
 import { extractSqlFromText, isReadOnlySql } from "@/lib/sql-safety";
@@ -110,6 +111,20 @@ export async function sendChatMessage(
       message: "Questions must be 4,000 characters or fewer.",
     });
     return { error: "Questions must be 4,000 characters or fewer." };
+  }
+
+  const injection = detectPromptInjection(trimmedQuestion);
+  if (injection.detected) {
+    logger.warn(
+      { chatId, userId, pattern: injection.pattern },
+      "[chat] prompt injection attempt blocked",
+    );
+    onStep?.({
+      step: "validating",
+      status: "error",
+      message: "Your question could not be processed. Please rephrase it.",
+    });
+    return { error: "Your question could not be processed. Please rephrase it." };
   }
 
   let existingChat: { id: string; title: string } | null = null;
