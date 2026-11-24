@@ -75,7 +75,7 @@ function ContextChunks({
 
   return (
     <details className="mt-2 w-full border rounded-md border-border p-2 text-sm">
-      <summary className="cursor-pointer list-item font-medium text-foreground hover:underline selection:bg-primary selection:text-primary-foreground">
+      <summary className="cursor-pointer list-item font-medium text-foreground hover:underline">
         Sources used
       </summary>
       <div className="mt-2 space-y-2">
@@ -513,11 +513,7 @@ export default function ChatWorkspace({
                 <div
                   key={message.id}
                   onClick={() => handleSelectMessage(message)}
-                  className={`space-y-2 p-2 rounded-lg cursor-pointer transition-colors duration-150 ${
-                    selectedMessageId === message.id
-                      ? "bg-muted/50 border border-primary/50"
-                      : "hover:bg-muted/30"
-                  }`}
+                  className="space-y-2 p-2 rounded-lg cursor-pointer transition-colors duration-150 hover:bg-muted/30"
                 >
                   <div className="flex justify-end">
                     <div className="max-w-[85%] whitespace-pre-wrap px-3 py-2 text-sm leading-6 rounded-lg bg-primary text-primary-foreground">
@@ -526,7 +522,7 @@ export default function ChatWorkspace({
                   </div>
                   <div className="flex justify-start">
                     {message.pending ? (
-                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground flex items-center gap-2">
+                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg text-foreground flex items-center gap-2">
                         {currentStep ? (
                           <>
                             <span>{currentStep.message}</span>
@@ -537,7 +533,7 @@ export default function ChatWorkspace({
                         )}
                       </div>
                     ) : (
-                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg bg-muted text-foreground">
+                      <div className="max-w-[85%] px-3 py-2 text-sm leading-6 rounded-lg text-foreground">
                         <ResponseMarkdown text={message.answer} />
                         {message.source && message.source !== "none" && (
                           <div className="mt-1">
