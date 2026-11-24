@@ -156,7 +156,9 @@ export function ProcessingStream({
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       const message =
-        err instanceof Error ? err.message : "Processing failed.";
+        err instanceof Error && err.message !== "NetworkError when attempting to fetch resource."
+          ? err.message
+          : "The processing stream was interrupted. Check your connection and try again.";
       setError(message);
       setStreaming(false);
       onError?.(message);

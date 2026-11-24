@@ -12,5 +12,5 @@ export const documents = pgTable(
       .notNull()
       .references(() => users.id),
   },
-  (table) => [unique().on(table.nombre)],
+  (table) => [unique("documents_user_nombre_unique").on(table.userId, table.nombre)],
 );

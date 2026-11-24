@@ -1,6 +1,7 @@
 import { db } from "@/db/db";
 import { dataBases } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
+import { decryptDatabaseUrl } from "@/lib/db-encryption";
 
 export type DataBaseSummary = {
   id: string;
@@ -34,6 +35,22 @@ export class DataBaseRepository {
       .limit(1);
 
     return row ?? null;
+  }
+
+  static async existsByUrlAndUser(url: string, userId: string) {
+    const normalizedUrl = url.trim();
+    const rows = await db
+      .select({ urlEncrypted: dataBases.urlEncrypted })
+      .from(dataBases)
+      .where(eq(dataBases.userId, userId));
+
+    return rows.some((row) => {
+      try {
+        return decryptDatabaseUrl(row.urlEncrypted).trim() === normalizedUrl;
+      } catch {
+        return false;
+      }
+    });
   }
 
   static async create(data: {

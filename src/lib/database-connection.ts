@@ -69,6 +69,10 @@ export async function connectDatabaseWithProgress(
     );
   }
 
+  if (await DataBaseRepository.existsByUrlAndUser(trimmedUrl, session.userId)) {
+    throw new Error("This database is already connected.");
+  }
+
   emit(progress, {
     step: "validating",
     status: "running",

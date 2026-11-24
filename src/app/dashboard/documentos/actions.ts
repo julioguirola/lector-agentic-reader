@@ -35,7 +35,7 @@ export async function uploadDocument(_prevState: unknown, formData: FormData) {
       error.cause instanceof DatabaseError
     ) {
       logger.error(JSON.stringify(error, null, 2));
-      if (error.cause?.constraint === "documents_nombre_unique") {
+      if (error.cause?.constraint === "documents_user_nombre_unique") {
         return {
           error: "File already uploaded",
         };

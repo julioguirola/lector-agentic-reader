@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "bd4a7d94-bba1-43c3-b378-e16ec61ecf3d",
+  "prevIds": [
+    "11ddae51-078c-4c37-aa6f-e43da5574dda"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "documents"
+      ],
+      "writes": [
+        "s|uq|public.documents.documents_nombre_unique",
+        "n|uq|public.documents.documents_nombre_unique",
+        "e|uq|public.documents.documents_nombre_unique",
+        "n|con|public.documents.documents_nombre_unique",
+        "n|rel|public.documents_nombre_unique"
+      ],
+      "reads": [
+        "n|tbl|public.documents",
+        "n|sch|public",
+        "e|col|public.documents.nombre"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.documents.nombre"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "documents"
+      ],
+      "writes": [
+        "s|uq|public.documents.documents_user_nombre_unique",
+        "n|uq|public.documents.documents_user_nombre_unique",
+        "e|uq|public.documents.documents_user_nombre_unique",
+        "n|con|public.documents.documents_user_nombre_unique",
+        "n|rel|public.documents_user_nombre_unique"
+      ],
+      "reads": [
+        "n|tbl|public.documents",
+        "n|sch|public",
+        "n|col|public.documents.user_id",
+        "n|col|public.documents.nombre"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "documents",
+        "name": "documents_user_nombre_unique",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "nombre"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"documents\",\"documents_nombre_unique\"]"
+    }
+  ]
+}

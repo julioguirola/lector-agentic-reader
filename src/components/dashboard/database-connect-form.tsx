@@ -190,9 +190,15 @@ export function DatabaseConnectForm() {
                 return formData;
               }}
               title="Processing database connection"
-            onComplete={() => {
-              clearWatchdog();
-              setIsProcessing(false);
+            onComplete={(result) => {
+              resetProcessing();
+
+              if (result == null) {
+                setError("The connection ended unexpectedly. Please try again.");
+                setProcessingKey((key) => key + 1);
+                return;
+              }
+
               setSuccess("Database connected successfully.");
               setUser("");
               setPassword("");
@@ -203,8 +209,7 @@ export function DatabaseConnectForm() {
               router.refresh();
             }}
             onError={(message) => {
-              clearWatchdog();
-              setIsProcessing(false);
+              resetProcessing();
               setError(message);
               setProcessingKey((key) => key + 1);
             }}

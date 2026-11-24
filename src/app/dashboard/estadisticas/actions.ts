@@ -72,6 +72,10 @@ export async function connectDatabase(url: string, name: string | null) {
     };
   }
 
+  if (await DataBaseRepository.existsByUrlAndUser(trimmedUrl, session.userId)) {
+    return { error: "This database is already connected." };
+  }
+
   // Test the connection before saving
   const connection = new PostgresConnection();
   try {

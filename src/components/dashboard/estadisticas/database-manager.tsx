@@ -239,8 +239,14 @@ export function DatabaseManager({
                 }}
                 title="Processing database connection"
                 onComplete={(result) => {
-                  clearWatchdog();
-                  setIsProcessing(false);
+                  resetProcessing();
+
+                  if (result == null) {
+                    setError("The connection ended unexpectedly. Please try again.");
+                    setProcessingKey((key) => key + 1);
+                    return;
+                  }
+
                 const descriptionProcessed =
                   result &&
                   typeof result === "object" &&
@@ -264,8 +270,7 @@ export function DatabaseManager({
                 loadDatabases();
               }}
               onError={(message) => {
-                clearWatchdog();
-                setIsProcessing(false);
+                resetProcessing();
                 setError(message);
                 setProcessingKey((key) => key + 1);
               }}

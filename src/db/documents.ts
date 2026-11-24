@@ -19,6 +19,16 @@ export class DocumentRepository {
     process.env.EMBEDDING_BATCH_SIZE!,
   );
 
+  static async existsByNameAndUser(nombre: string, userId: string) {
+    const [document] = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(and(eq(documents.nombre, nombre), eq(documents.userId, userId)))
+      .limit(1);
+
+    return Boolean(document);
+  }
+
   static async createDocument(data: {
     nombre: string;
     mimeType: string;

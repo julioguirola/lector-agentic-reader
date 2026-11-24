@@ -204,6 +204,10 @@ export async function processDocumentWithProgress(
 
   const mimeType = MIME_TYPES[extension as keyof typeof MIME_TYPES];
 
+  if (await DocumentRepository.existsByNameAndUser(file.name, userId)) {
+    throw new Error(`A document named "${file.name}" has already been uploaded.`);
+  }
+
   emit(progress, {
     step: "validating",
     status: "running",

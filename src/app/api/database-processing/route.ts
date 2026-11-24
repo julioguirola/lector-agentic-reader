@@ -75,7 +75,7 @@ export async function POST(request: Request): Promise<Response> {
             message:
               error instanceof Error ? error.message : "Processing failed.",
           });
-          controller.error(error);
+          controller.close();
         } catch {
           // El stream ya fue cerrado por el cliente; no hay nada más que enviar.
         }

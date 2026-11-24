@@ -80,7 +80,7 @@ export async function POST(request: Request): Promise<Response> {
           message:
             error instanceof Error ? error.message : "Processing failed.",
         });
-        controller.error(error);
+        controller.close();
       }
     },
   });
